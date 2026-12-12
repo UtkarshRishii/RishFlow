@@ -374,7 +374,6 @@ fun SettingsScreen(
   }
 
   val allTopLevelItems = accountItems + audioItems + personalizeItems + libraryItems + systemItems
-  val allSearchableSettings = remember { getAllSearchableSettings() }
 
   val scrollState = rememberScrollState()
   val showTopBarTitle by remember { derivedStateOf { scrollState.value > 100 } }
@@ -467,6 +466,7 @@ fun SettingsScreen(
     }
 
     if (searchQuery.isNotEmpty()) {
+      val allSearchableSettings = getAllSearchableSettings()
       val filteredSubSettings =
         remember(searchLower, allSearchableSettings) {
           allSearchableSettings.filter {
