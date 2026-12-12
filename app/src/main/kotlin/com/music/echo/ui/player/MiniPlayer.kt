@@ -223,10 +223,6 @@ fun MiniPlayer(
     val bgTint =
       if (useGlass) Color.Transparent
       else if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainerHigh
-    android.util.Log.d(
-      "COLOR_MATCH",
-      "MiniPlayer - isFollowTheme: $isFollowTheme, globalPureBlack: $globalPureBlack, pureBlackMini: $pureBlackMini, pureBlack final: $pureBlack, bgTint: $bgTint",
-    )
 
     val tabBarContentModifier =
       if (useGlass) {
@@ -1269,18 +1265,19 @@ private fun MiniPlayerBackgroundLayer(
           },
       ) {
         val matrix = remember { ColorMatrix().apply { setToSaturation(1.6f) } }
+        val colorFilter = remember(matrix) { ColorFilter.colorMatrix(matrix) }
         AsyncImage(
           model =
             ImageRequest.Builder(context)
               .data(mediaMetadata?.thumbnailUrl)
-              .size(128, 128)
+              .size(48, 48)
               .allowHardware(false)
               .build(),
           contentDescription = null,
           contentScale = ContentScale.Crop,
-          colorFilter = ColorFilter.colorMatrix(matrix),
+          colorFilter = colorFilter,
           modifier =
-            Modifier.fillMaxSize().blur(40.dp).graphicsLayer { rotationZ = rotation.value },
+            Modifier.fillMaxSize().blur(20.dp).graphicsLayer { rotationZ = rotation.value },
         )
         Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
       }

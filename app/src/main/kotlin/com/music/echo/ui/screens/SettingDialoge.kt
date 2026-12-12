@@ -1,12 +1,6 @@
 package echo.music.iad1tya.ui.screens
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,16 +13,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -38,7 +27,6 @@ import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.AccountEmailKey
 import echo.music.iad1tya.constants.AudioQuality
 import echo.music.iad1tya.constants.AudioQualityKey
-import echo.music.iad1tya.constants.DismissDesktopReleaseBannerKey
 import echo.music.iad1tya.constants.InnerTubeCookieKey
 import echo.music.iad1tya.constants.UseLoginForBrowse
 import echo.music.iad1tya.constants.YtmSyncKey
@@ -55,7 +43,6 @@ fun SettingDialoge(
   onNavigate: (String) -> Unit,
   homeViewModel: HomeViewModel,
 ) {
-  val uriHandler = LocalUriHandler.current
   val (audioQuality) = rememberEnumPreference(AudioQualityKey, defaultValue = AudioQuality.OPUS)
   val (innerTubeCookie, _) = rememberPreference(InnerTubeCookieKey, "")
   val isLoggedIn =
@@ -69,8 +56,6 @@ fun SettingDialoge(
 
   val (useLoginForBrowse, onUseLoginForBrowseChange) = rememberPreference(UseLoginForBrowse, true)
   val (ytmSync, onYtmSyncChange) = rememberPreference(YtmSyncKey, true)
-  val (dismissDesktopBanner, onDismissDesktopBannerChange) =
-    rememberPreference(DismissDesktopReleaseBannerKey, false)
 
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -80,65 +65,210 @@ fun SettingDialoge(
     dragHandle = { BottomSheetDefaults.DragHandle() },
     containerColor = MaterialTheme.colorScheme.surfaceContainer,
   ) {
-    val primaryColor = MaterialTheme.colorScheme.onSurface
     val onSecondaryColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     Column(
       modifier =
         Modifier.fillMaxWidth()
           .verticalScroll(rememberScrollState())
-          .padding(bottom = 32.dp, start = 16.dp, end = 16.dp),
+          .padding(bottom = 28.dp, start = 16.dp, end = 16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      // New Release Section
-      if (!dismissDesktopBanner) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-          Text(
-            text = "NEW RELEASE",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 12.dp, bottom = 6.dp),
-          )
-          DesktopReleaseBannerCard(
-            onClick = {
-              uriHandler.openUri("https://desktop.echomusic.fun/")
+      // RishFlow Signature Hub Header (no popup / promo banners)
+      Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier =
+          Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .clickable {
               onDismissRequest()
+              if (isLoggedIn) onNavigate("settings/account") else onNavigate("login")
             },
-            onDismiss = { onDismissDesktopBannerChange(true) },
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          if (isLoggedIn && !accountImageUrl.isNullOrBlank()) {
+            AsyncImage(
+              model = accountImageUrl,
+              contentDescription = "Profile Photo",
+              contentScale = ContentScale.Crop,
+              modifier = Modifier.size(46.dp).clip(CircleShape),
+            )
+          } else {
+            Box(
+              modifier =
+                Modifier.size(46.dp)
+                  .clip(RoundedCornerShape(14.dp))
+                  .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
+              contentAlignment = Alignment.Center,
+            ) {
+              Image(
+                painter = painterResource(R.drawable.ic_launcher_nobg),
+                contentDescription = "RishFlow",
+                modifier = Modifier.size(28.dp),
+              )
+            }
+          }
+
+          Spacer(Modifier.width(14.dp))
+
+          Column(modifier = Modifier.weight(1f)) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Text(
+                text = if (isLoggedIn) accountName else "RishFlow",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+              )
+              Surface(
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                shape = CircleShape,
+              ) {
+                Text(
+                  text = audioQuality.name,
+                  style =
+                    MaterialTheme.typography.labelSmall.copy(
+                      fontWeight = FontWeight.SemiBold,
+                      fontSize = 10.sp,
+                    ),
+                  color = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+              }
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+              text =
+                if (isLoggedIn) accountEmail.ifEmpty { "Music, Your Way." }
+                else "Music, Your Way. • Tap to sign in",
+              style = MaterialTheme.typography.bodySmall,
+              color = onSecondaryColor,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+
+          Icon(
+            painter = painterResource(R.drawable.arrow_forward),
+            contentDescription = null,
+            tint = onSecondaryColor,
+            modifier = Modifier.size(18.dp),
           )
         }
       }
 
-      // Account Group
+      // Quick Studio Shortcuts
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Surface(
+          shape = RoundedCornerShape(18.dp),
+          color = MaterialTheme.colorScheme.surfaceContainerHigh,
+          modifier =
+            Modifier.weight(1f)
+              .clip(RoundedCornerShape(18.dp))
+              .clickable {
+                onDismissRequest()
+                onNavigate("settings/appearance/app_icon")
+              },
+        ) {
+          Column(
+            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Icon(
+              painter = painterResource(R.drawable.grid_view),
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(20.dp),
+            )
+            Text(
+              text = "App Icons",
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.SemiBold,
+              maxLines = 1,
+            )
+          }
+        }
+        Surface(
+          shape = RoundedCornerShape(18.dp),
+          color = MaterialTheme.colorScheme.surfaceContainerHigh,
+          modifier =
+            Modifier.weight(1f)
+              .clip(RoundedCornerShape(18.dp))
+              .clickable {
+                onDismissRequest()
+                onNavigate("settings/appearance")
+              },
+        ) {
+          Column(
+            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Icon(
+              painter = painterResource(R.drawable.palette),
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(20.dp),
+            )
+            Text(
+              text = "Appearance",
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.SemiBold,
+              maxLines = 1,
+            )
+          }
+        }
+        Surface(
+          shape = RoundedCornerShape(18.dp),
+          color = MaterialTheme.colorScheme.surfaceContainerHigh,
+          modifier =
+            Modifier.weight(1f)
+              .clip(RoundedCornerShape(18.dp))
+              .clickable {
+                onDismissRequest()
+                onNavigate("settings/equalizer")
+              },
+        ) {
+          Column(
+            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Icon(
+              painter = painterResource(R.drawable.graphic_eq),
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(20.dp),
+            )
+            Text(
+              text = "Audio EQ",
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.SemiBold,
+              maxLines = 1,
+            )
+          }
+        }
+      }
+
+      // Features Group
       Material3SettingsGroup(
-        title = "Account",
+        title = "Explore & Studio",
         compact = true,
         items =
           buildList {
-            add(
-              Material3SettingsItem(
-                title = { Text(if (isLoggedIn) accountName else "Anonymous") },
-                description = {
-                  Text(if (isLoggedIn) accountEmail.ifEmpty { "Logged In" } else "Not Logged In")
-                },
-                icon = painterResource(R.drawable.account),
-                trailingContent =
-                  if (isLoggedIn && !accountImageUrl.isNullOrBlank()) {
-                    {
-                      AsyncImage(
-                        model = accountImageUrl,
-                        contentDescription = "Profile Photo",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(40.dp).clip(CircleShape),
-                      )
-                    }
-                  } else null,
-                onClick = {
-                  onDismissRequest()
-                  if (isLoggedIn) onNavigate("settings/account") else onNavigate("login")
-                },
-              ),
-            )
             add(
               Material3SettingsItem(
                 title = {
@@ -303,142 +433,12 @@ fun SettingDialoge(
         horizontalArrangement = Arrangement.Center,
       ) {
         Text(
-          text = "Just vibe to the music — the dev's got the rest handled.",
+          text = "RishFlow • Crafted by OG RISHI",
           style = MaterialTheme.typography.bodySmall,
           color = onSecondaryColor,
           modifier = Modifier.padding(4.dp),
           textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
-      }
-    }
-  }
-}
-
-@Composable
-private fun DesktopReleaseBannerCard(
-  onClick: () -> Unit,
-  onDismiss: () -> Unit,
-) {
-  val infiniteTransition = rememberInfiniteTransition(label = "DesktopReleaseShine")
-  val shineProgress by
-    infiniteTransition.animateFloat(
-      initialValue = -0.6f,
-      targetValue = 1.6f,
-      animationSpec =
-        infiniteRepeatable(
-          animation = tween(durationMillis = 2600, easing = LinearEasing),
-          repeatMode = RepeatMode.Restart,
-        ),
-      label = "shineProgress",
-    )
-  val borderAlpha by
-    infiniteTransition.animateFloat(
-      initialValue = 0.25f,
-      targetValue = 0.65f,
-      animationSpec =
-        infiniteRepeatable(
-          animation = tween(durationMillis = 1600, easing = LinearEasing),
-          repeatMode = RepeatMode.Reverse,
-        ),
-      label = "borderAlpha",
-    )
-
-  val primary = MaterialTheme.colorScheme.primary
-  val containerBg = MaterialTheme.colorScheme.surfaceContainerHigh
-
-  Surface(
-    shape = RoundedCornerShape(20.dp),
-    color = containerBg,
-    border = BorderStroke(1.dp, primary.copy(alpha = borderAlpha)),
-    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick),
-  ) {
-    Box(
-      modifier =
-        Modifier.fillMaxWidth().drawWithContent {
-          drawContent()
-          val w = size.width
-          val h = size.height
-          val startX = w * shineProgress
-          drawRect(
-            brush =
-              Brush.linearGradient(
-                colors =
-                  listOf(
-                    Color.Transparent,
-                    primary.copy(alpha = 0.14f),
-                    Color.White.copy(alpha = 0.14f),
-                    primary.copy(alpha = 0.14f),
-                    Color.Transparent,
-                  ),
-                start = Offset(startX - w * 0.35f, 0f),
-                end = Offset(startX + w * 0.35f, h),
-              ),
-          )
-        },
-    ) {
-      Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Box(
-          modifier =
-            Modifier.size(40.dp)
-              .clip(CircleShape)
-              .background(MaterialTheme.colorScheme.primaryContainer),
-          contentAlignment = Alignment.Center,
-        ) {
-          Icon(
-            painter = painterResource(R.drawable.new_release),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(22.dp),
-          )
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-              text = "Desktop Client is Out",
-              style = MaterialTheme.typography.titleMedium,
-              fontWeight = FontWeight.SemiBold,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.width(8.dp))
-            Surface(
-              color = MaterialTheme.colorScheme.primary,
-              shape = RoundedCornerShape(6.dp),
-            ) {
-              Text(
-                text = "NEW",
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                style =
-                  MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
-                  ),
-                color = MaterialTheme.colorScheme.onPrimary,
-              )
-            }
-          }
-          Spacer(Modifier.height(2.dp))
-          Text(
-            text = "RishFlow for your desktop",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-        Spacer(Modifier.width(4.dp))
-        IconButton(
-          onClick = onDismiss,
-          modifier = Modifier.size(32.dp),
-        ) {
-          Icon(
-            painter = painterResource(R.drawable.close),
-            contentDescription = "Dismiss",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-          )
-        }
       }
     }
   }

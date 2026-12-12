@@ -6,8 +6,10 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,8 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -25,11 +30,15 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -365,8 +374,10 @@ fun SettingsScreen(
   }
 
   val allTopLevelItems = accountItems + audioItems + personalizeItems + libraryItems + systemItems
+  val allSearchableSettings = remember { getAllSearchableSettings() }
 
   val scrollState = rememberScrollState()
+  val showTopBarTitle by remember { derivedStateOf { scrollState.value > 100 } }
   Column(
     Modifier.windowInsetsPadding(
         LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal),
@@ -379,12 +390,31 @@ fun SettingsScreen(
         LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top),
       ),
     )
-    Text(
-      text = stringResource(R.string.settings),
-      style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold),
-      color = MaterialTheme.colorScheme.onBackground,
-      modifier = Modifier.padding(start = 8.dp, top = 24.dp, bottom = 16.dp),
-    )
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+      modifier = Modifier.padding(start = 6.dp, top = 20.dp, bottom = 14.dp),
+    ) {
+      Box(
+        modifier =
+          Modifier.width(5.dp)
+            .height(28.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary),
+      )
+      Column {
+        Text(
+          text = stringResource(R.string.settings),
+          style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+          color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+          text = "RishFlow Studio Controls",
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    }
 
     TextField(
       value = searchQuery,
@@ -403,9 +433,12 @@ fun SettingsScreen(
           }
         }
       },
-      shape = RoundedCornerShape(28.dp),
+      singleLine = true,
+      shape = CircleShape,
       colors =
         TextFieldDefaults.colors(
+          focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+          unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
           focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
           unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
           disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -425,6 +458,7 @@ fun SettingsScreen(
           FilterChip(
             selected = selectedCategory == category,
             onClick = { selectedCategory = category },
+            shape = CircleShape,
             label = { Text(category.label) },
           )
         }
@@ -433,32 +467,34 @@ fun SettingsScreen(
     }
 
     if (searchQuery.isNotEmpty()) {
-      val matchedSubSettings =
-        getAllSearchableSettings()
-          .filter {
+      val filteredSubSettings =
+        remember(searchLower, allSearchableSettings) {
+          allSearchableSettings.filter {
             it.title.lowercase().contains(searchLower) ||
               (it.description?.lowercase()?.contains(searchLower) == true)
           }
-          .map { setting ->
-            Material3SettingsItem(
-              icon = painterResource(R.drawable.search),
-              title = { Text(setting.title) },
-              description = {
-                if (setting.description != null) {
-                  Text("${setting.category} • ${setting.description}")
-                } else {
-                  Text(setting.category)
-                }
-              },
-              onClick = {
-                val encodedTitle = Uri.encode(setting.title)
-                val finalRoute =
-                  if (setting.route.contains("?")) "${setting.route}&highlightKey=$encodedTitle"
-                  else "${setting.route}?highlightKey=$encodedTitle"
-                navController.navigate(finalRoute)
-              },
-            )
-          }
+        }
+      val matchedSubSettings =
+        filteredSubSettings.map { setting ->
+          Material3SettingsItem(
+            icon = painterResource(R.drawable.search),
+            title = { Text(setting.title) },
+            description = {
+              if (setting.description != null) {
+                Text("${setting.category} • ${setting.description}")
+              } else {
+                Text(setting.category)
+              }
+            },
+            onClick = {
+              val encodedTitle = Uri.encode(setting.title)
+              val finalRoute =
+                if (setting.route.contains("?")) "${setting.route}&highlightKey=$encodedTitle"
+                else "${setting.route}?highlightKey=$encodedTitle"
+              navController.navigate(finalRoute)
+            },
+          )
+        }
       val searchResults = allTopLevelItems + matchedSubSettings
       if (searchResults.isEmpty()) {
         Spacer(modifier = Modifier.height(32.dp))
@@ -538,7 +574,15 @@ fun SettingsScreen(
       }
     }
 
-    Spacer(modifier = Modifier.height(50.dp))
+    Spacer(modifier = Modifier.height(20.dp))
+    Text(
+      text = "RishFlow • Music, Your Way. • OG RISHI",
+      style = MaterialTheme.typography.labelMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+      textAlign = TextAlign.Center,
+      modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(modifier = Modifier.height(36.dp))
     Spacer(
       Modifier.windowInsetsPadding(
         LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom),
@@ -549,7 +593,7 @@ fun SettingsScreen(
   TopAppBar(
     title = {
       androidx.compose.animation.AnimatedVisibility(
-        visible = scrollState.value > 100,
+        visible = showTopBarTitle,
         enter = androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.fadeOut(),
       ) {

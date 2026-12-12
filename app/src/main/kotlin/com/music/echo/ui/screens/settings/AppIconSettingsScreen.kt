@@ -3,11 +3,14 @@
 package echo.music.iad1tya.ui.screens.settings
 
 import android.app.Activity
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -19,35 +22,37 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.toBitmap
 import androidx.navigation.NavController
 import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.R
@@ -74,15 +79,13 @@ fun AppIconSettingsScreen(
     coroutineScope.launch {
       val result =
         snackbarHostState.showSnackbar(
-          message = "Icon updated, restart to apply",
+          message = "Icon updated — tap Restart if launcher caches old preview",
           actionLabel = "Restart",
         )
       if (result == SnackbarResult.ActionPerformed) {
-        val packageManager = activity.packageManager
-        val intent = packageManager.getLaunchIntentForPackage(activity.packageName)
+        val intent = activity.packageManager.getLaunchIntentForPackage(activity.packageName)
         if (intent != null) {
-          val componentName = intent.component
-          val mainIntent = android.content.Intent.makeRestartActivityTask(componentName)
+          val mainIntent = android.content.Intent.makeRestartActivityTask(intent.component)
           activity.startActivity(mainIntent)
           Runtime.getRuntime().exit(0)
         }
@@ -90,242 +93,232 @@ fun AppIconSettingsScreen(
     }
   }
 
+  val icons = remember {
+    listOf(
+      AppIconOption(
+        type = AppIconType.DEFAULT,
+        title = "RishFlow Signature",
+        styleTag = "Signature",
+        description = "Obsidian crest & crimson pulse",
+        previewRes = R.drawable.icon_preview_default,
+      ),
+      AppIconOption(
+        type = AppIconType.APPLE_STYLE,
+        title = "Apple Style",
+        styleTag = "Cupertino Glass",
+        description = "Frosted dark glass & brushed platinum",
+        previewRes = R.drawable.icon_preview_apple,
+      ),
+      AppIconOption(
+        type = AppIconType.DISCO,
+        title = "Disco Fever",
+        styleTag = "Mirrorball",
+        description = "Faceted prism tiles & club lights",
+        previewRes = R.drawable.icon_preview_disco,
+      ),
+      AppIconOption(
+        type = AppIconType.NEON_GLASS,
+        title = "Neon Pulse",
+        styleTag = "Cyber",
+        description = "Electric cyan & magenta double halo",
+        previewRes = R.drawable.icon_preview_neon_glass,
+      ),
+      AppIconOption(
+        type = AppIconType.VINYL_NOIR,
+        title = "Vinyl Noir",
+        styleTag = "Audiophile",
+        description = "Carbon disc grooves & champagne gold",
+        previewRes = R.drawable.icon_preview_vinyl,
+      ),
+      AppIconOption(
+        type = AppIconType.AURORA_MIST,
+        title = "Aurora Mist",
+        styleTag = "Northern Lights",
+        description = "Emerald, sapphire & orchid mist",
+        previewRes = R.drawable.icon_preview_aurora,
+      ),
+      AppIconOption(
+        type = AppIconType.MINIMAL_MONO,
+        title = "Minimal Mono",
+        styleTag = "Swiss Matte",
+        description = "Pure obsidian & crisp alabaster",
+        previewRes = R.drawable.icon_preview_mono,
+      ),
+      AppIconOption(
+        type = AppIconType.SUNSET_GOLD,
+        title = "Sunset Dusk",
+        styleTag = "Golden Hour",
+        description = "Amber, rose-coral & plum horizon",
+        previewRes = R.drawable.icon_preview_sunset,
+      ),
+      AppIconOption(
+        type = AppIconType.STATIC,
+        title = "Classic Coral",
+        styleTag = "Studio",
+        description = "Bold coral-vermilion RishFlow emblem",
+        previewRes = R.drawable.icon_preview_static,
+      ),
+    )
+  }
+
   Scaffold(
     containerColor = MaterialTheme.colorScheme.surface,
     topBar = {
       TopAppBar(
-        title = { Text("App Icon", fontWeight = FontWeight.Bold) },
+        title = { Text("App Icon Studio", fontWeight = FontWeight.Bold) },
         navigationIcon = {
           IconButton(onClick = { navController.navigateUp() }) {
             Icon(painter = painterResource(R.drawable.arrow_back), contentDescription = "Back")
           }
         },
-        colors =
-          TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
       )
     },
   ) { innerPadding ->
-    val icons =
-      listOf(
-          AppIconOption(
-            AppIconType.CRAFT,
-            "Craft",
-            "Craft icon by CR3TO_",
-            R.mipmap.ic_launcher_craft,
-          ),
-          AppIconOption(
-            AppIconType.SADIE,
-            "Sadie Sink",
-            "Sadie Sink on community demand",
-            R.mipmap.ic_launcher_sadie,
-          ),
-          AppIconOption(
-            AppIconType.BILLIE_EILISH,
-            "Billie Eilish",
-            "billie eilish suggested by Lalo salamanca",
-            R.mipmap.billie_eilish_icon,
-          ),
-          AppIconOption(
-            AppIconType.CAT,
-            "Cat Icon",
-            "A Pinkish cat-themed icon",
-            R.mipmap.cat_icon,
-          ),
-          AppIconOption(
-            AppIconType.CRAZY_BLUE,
-            "Crazy Blue Icon",
-            "A vibrant crazy blue icon",
-            R.mipmap.crazy_blue_icon,
-          ),
-          AppIconOption(
-            AppIconType.ECHO_CAT,
-            "RishFlow Cat",
-            "A playful cat by Alarp_Svc",
-            R.mipmap.echo_cat_icon,
-          ),
-          AppIconOption(
-            AppIconType.LEGACY,
-            "Legacy Icon",
-            "The OG Monochrome Icon",
-            R.mipmap.legacy_icon,
-          ),
-          AppIconOption(
-            AppIconType.DEFAULT,
-            "New Icon",
-            "The standard vibrant icon",
-            R.mipmap.ic_launcher,
-          ),
-          AppIconOption(
-            AppIconType.POOKIE,
-            "Pookie Icon",
-            "A Cute Pink icon",
-            R.mipmap.pookie_icon,
-          ),
-          AppIconOption(
-            AppIconType.SABRINA_CARPENTER,
-            "Sabrina Carpenter",
-            "Suggested by notdieinganymore",
-            R.mipmap.ic_launcher_sabrina,
-          ),
-          AppIconOption(
-            AppIconType.SABRINA_CARPENTER_2,
-            "Sabrina Carpenter 2",
-            "Suggested by Falvik",
-            R.mipmap.ic_launcher_sabrina2,
-          ),
-          AppIconOption(
-            AppIconType.SKY,
-            "Sky Icon",
-            "A beautiful sky-themed icon",
-            R.mipmap.sky_icon,
-          ),
-          AppIconOption(
-            AppIconType.NEON_GLASS,
-            "Neon Glass",
-            "A futuristic glowing neon glass icon",
-            R.mipmap.ic_launcher_neon_glass,
-          ),
-          AppIconOption(
-            AppIconType.MILLIE_BOBBY_BROWN,
-            "Millie Bobby Brown",
-            "Millie Bobby Brown on community demand",
-            R.mipmap.ic_launcher_millie,
-          ),
-        )
-        .sortedBy { it.title.lowercase() }
-
-    Column(
+    LazyVerticalGrid(
+      columns = GridCells.Fixed(2),
       modifier =
         Modifier.fillMaxSize()
           .background(MaterialTheme.colorScheme.surface)
-          .verticalScroll(rememberScrollState())
           .windowInsetsPadding(
             LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal),
           )
-          .padding(innerPadding)
-          .padding(horizontal = 16.dp),
+          .padding(innerPadding),
+      contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 110.dp),
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Spacer(modifier = Modifier.height(8.dp))
-
-      Text(
-        text = "Choose your launcher icon",
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(bottom = 12.dp, start = 4.dp),
-      )
-
-      Column(modifier = Modifier.fillMaxWidth()) {
-        icons.forEachIndexed { index, option ->
-          val shape =
-            when {
-              icons.size == 1 -> RoundedCornerShape(24.dp)
-              index == 0 ->
-                RoundedCornerShape(
-                  topStart = 24.dp,
-                  topEnd = 24.dp,
-                  bottomStart = 4.dp,
-                  bottomEnd = 4.dp,
-                )
-              index == icons.size - 1 ->
-                RoundedCornerShape(
-                  topStart = 4.dp,
-                  topEnd = 4.dp,
-                  bottomStart = 24.dp,
-                  bottomEnd = 24.dp,
-                )
-              else -> RoundedCornerShape(4.dp)
-            }
-
-          Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = shape,
-            colors =
-              CardDefaults.cardColors(
-                containerColor =
-                  if (appIconType == option.type)
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                  else MaterialTheme.colorScheme.surfaceContainerHigh,
-              ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-          ) {
-            AppIconRow(
-              option = option,
-              isSelected = (appIconType == option.type),
-              onClick = { handleIconChange(option.type) },
-            )
-          }
-
-          if (index < icons.size - 1) {
-            Spacer(modifier = Modifier.height(2.dp))
-          }
+      item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
+        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+          Text(
+            text = "Aesthetic RishFlow Editions",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold,
+          )
+          Spacer(modifier = Modifier.height(2.dp))
+          Text(
+            text = "Pick an original launcher icon style curated for RishFlow.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
         }
       }
 
-      Spacer(
-        modifier =
-          Modifier.windowInsetsPadding(
-            LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom),
-          ),
-      )
-      Spacer(modifier = Modifier.height(16.dp))
+      items(items = icons, key = { it.type.name }) { option ->
+        AppIconCard(
+          option = option,
+          isSelected = appIconType == option.type,
+          onClick = { handleIconChange(option.type) },
+        )
+      }
     }
   }
 }
 
-data class AppIconOption(
+@Immutable
+private data class AppIconOption(
   val type: AppIconType,
   val title: String,
+  val styleTag: String,
   val description: String,
-  val iconRes: Int,
+  val previewRes: Int,
 )
 
 @Composable
-fun AppIconRow(option: AppIconOption, isSelected: Boolean, onClick: () -> Unit) {
-  Row(
-    modifier =
-      Modifier.fillMaxWidth()
-        .clickable(onClick = onClick)
-        .padding(horizontal = 20.dp, vertical = 16.dp),
-    verticalAlignment = Alignment.CenterVertically,
+private fun AppIconCard(
+  option: AppIconOption,
+  isSelected: Boolean,
+  onClick: () -> Unit,
+) {
+  Card(
+    shape = RoundedCornerShape(24.dp),
+    border =
+      if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+      else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+    colors =
+      CardDefaults.cardColors(
+        containerColor =
+          if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+          else MaterialTheme.colorScheme.surfaceContainerHigh,
+      ),
+    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick),
   ) {
-    val context = LocalContext.current
-    val bitmap =
-      remember(option.iconRes) {
-        val drawable = ContextCompat.getDrawable(context, option.iconRes)
-        drawable?.toBitmap(width = 192, height = 192)?.asImageBitmap()
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(14.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
+        Box(
+          modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          Image(
+            painter = painterResource(option.previewRes),
+            contentDescription = option.title,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(84.dp).clip(RoundedCornerShape(20.dp)),
+          )
+        }
+
+        if (isSelected) {
+          Surface(
+            color = MaterialTheme.colorScheme.primary,
+            shape = CircleShape,
+            modifier = Modifier.size(22.dp),
+          ) {
+            Box(contentAlignment = Alignment.Center) {
+              Icon(
+                painter = painterResource(R.drawable.check),
+                contentDescription = "Selected",
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(14.dp),
+              )
+            }
+          }
+        }
       }
 
-    Box(
-      modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)),
-      contentAlignment = Alignment.Center,
-    ) {
-      if (bitmap != null) {
-        Image(
-          bitmap = bitmap,
-          contentDescription = null,
-          modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+      Surface(
+        color =
+          if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+          else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+        shape = CircleShape,
+      ) {
+        Text(
+          text = option.styleTag,
+          style = MaterialTheme.typography.labelSmall,
+          fontWeight = FontWeight.SemiBold,
+          color =
+            if (isSelected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
         )
       }
-    }
 
-    Spacer(modifier = Modifier.width(20.dp))
+      Spacer(modifier = Modifier.height(6.dp))
 
-    Column(modifier = Modifier.weight(1f)) {
       Text(
         text = option.title,
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
       )
+
       Spacer(modifier = Modifier.height(2.dp))
+
       Text(
         text = option.description,
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        minLines = 2,
       )
     }
-
-    Spacer(modifier = Modifier.width(8.dp))
-    RadioButton(selected = isSelected, onClick = onClick)
   }
 }

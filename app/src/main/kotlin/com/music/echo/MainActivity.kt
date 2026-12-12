@@ -1795,13 +1795,13 @@ class MainActivity : ComponentActivity() {
                     }
 
                     if (currentRouteIndex == -1 || currentRouteIndex > previousRouteIndex)
-                      slideInHorizontally(animationSpec = tween(400, easing = EmphasizedEasing)) {
-                        it / 8
-                      } + fadeIn(tween(400, easing = EmphasizedEasing))
+                      slideInHorizontally(animationSpec = tween(220, easing = FastOutSlowInEasing)) {
+                        it / 12
+                      } + fadeIn(tween(200, easing = FastOutSlowInEasing))
                     else
-                      slideInHorizontally(animationSpec = tween(400, easing = EmphasizedEasing)) {
-                        -it / 8
-                      } + fadeIn(tween(400, easing = EmphasizedEasing))
+                      slideInHorizontally(animationSpec = tween(220, easing = FastOutSlowInEasing)) {
+                        -it / 12
+                      } + fadeIn(tween(200, easing = FastOutSlowInEasing))
                   },
                   exitTransition = {
                     val currentRouteIndex = navigationItems.indexOfFirst {
@@ -1812,13 +1812,13 @@ class MainActivity : ComponentActivity() {
                     }
 
                     if (targetRouteIndex == -1 || targetRouteIndex > currentRouteIndex)
-                      slideOutHorizontally(animationSpec = tween(400, easing = EmphasizedEasing)) {
-                        -it / 8
-                      } + fadeOut(tween(400, easing = EmphasizedEasing))
+                      slideOutHorizontally(animationSpec = tween(220, easing = FastOutSlowInEasing)) {
+                        -it / 12
+                      } + fadeOut(tween(180, easing = FastOutSlowInEasing))
                     else
-                      slideOutHorizontally(animationSpec = tween(400, easing = EmphasizedEasing)) {
-                        it / 8
-                      } + fadeOut(tween(400, easing = EmphasizedEasing))
+                      slideOutHorizontally(animationSpec = tween(220, easing = FastOutSlowInEasing)) {
+                        it / 12
+                      } + fadeOut(tween(180, easing = FastOutSlowInEasing))
                   },
                   popEnterTransition = {
                     val currentRouteIndex = navigationItems.indexOfFirst {
@@ -1829,13 +1829,13 @@ class MainActivity : ComponentActivity() {
                     }
 
                     if (previousRouteIndex != -1 && previousRouteIndex < currentRouteIndex)
-                      slideInHorizontally(animationSpec = tween(400, easing = EmphasizedEasing)) {
-                        it / 8
-                      } + fadeIn(tween(400, easing = EmphasizedEasing))
+                      slideInHorizontally(animationSpec = tween(220, easing = FastOutSlowInEasing)) {
+                        it / 12
+                      } + fadeIn(tween(200, easing = FastOutSlowInEasing))
                     else
-                      slideInHorizontally(animationSpec = tween(400, easing = EmphasizedEasing)) {
-                        -it / 8
-                      } + fadeIn(tween(400, easing = EmphasizedEasing))
+                      slideInHorizontally(animationSpec = tween(220, easing = FastOutSlowInEasing)) {
+                        -it / 12
+                      } + fadeIn(tween(200, easing = FastOutSlowInEasing))
                   },
                   popExitTransition = {
                     val currentRouteIndex = navigationItems.indexOfFirst {
@@ -1846,13 +1846,13 @@ class MainActivity : ComponentActivity() {
                     }
 
                     if (currentRouteIndex != -1 && currentRouteIndex < targetRouteIndex)
-                      slideOutHorizontally(animationSpec = tween(400, easing = EmphasizedEasing)) {
-                        -it / 8
-                      } + fadeOut(tween(400, easing = EmphasizedEasing))
+                      slideOutHorizontally(animationSpec = tween(220, easing = FastOutSlowInEasing)) {
+                        -it / 12
+                      } + fadeOut(tween(180, easing = FastOutSlowInEasing))
                     else
-                      slideOutHorizontally(animationSpec = tween(400, easing = EmphasizedEasing)) {
-                        it / 8
-                      } + fadeOut(tween(400, easing = EmphasizedEasing))
+                      slideOutHorizontally(animationSpec = tween(220, easing = FastOutSlowInEasing)) {
+                        it / 12
+                      } + fadeOut(tween(180, easing = FastOutSlowInEasing))
                   },
                   modifier =
                     Modifier.then(

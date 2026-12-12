@@ -222,7 +222,9 @@ fun CommunityPlaylistCard(
       MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
     }
 
-  val dbPlaylist by database.playlistByBrowseId(item.playlist.id).collectAsState(initial = null)
+  val dbPlaylist by
+    remember(item.playlist.id) { database.playlistByBrowseId(item.playlist.id) }
+      .collectAsState(initial = null)
   val isBookmarked = dbPlaylist?.playlist?.bookmarkedAt != null
 
   Card(
@@ -926,7 +928,8 @@ fun HomeScreen(
                     ) {
                       rowItems.forEach { item ->
                         val isPinned by
-                          database.speedDialDao.isPinned(item.id).collectAsState(initial = false)
+                          remember(item.id) { database.speedDialDao.isPinned(item.id) }
+                            .collectAsState(initial = false)
                         HomeShortcutTile(
                           item = item,
                           isPinned = isPinned,
@@ -1025,7 +1028,9 @@ fun HomeScreen(
                     ) { index ->
                       val originalSong =
                         songs.getOrNull(index) ?: return@HorizontalCenteredHeroCarousel
-                      val localSong by database.song(originalSong.id).collectAsState(initial = null)
+                      val localSong by
+                        remember(originalSong.id) { database.song(originalSong.id) }
+                          .collectAsState(initial = null)
                       val song = localSong?.toMediaMetadata() ?: originalSong.toMediaMetadata()
                       val isActive = song.id == mediaMetadata?.id
 
@@ -1275,7 +1280,8 @@ fun HomeScreen(
                         key = { _, it -> it.id },
                       ) { index, originalSong ->
                         val song by
-                          database.song(originalSong.id).collectAsState(initial = originalSong)
+                          remember(originalSong.id) { database.song(originalSong.id) }
+                            .collectAsState(initial = originalSong)
 
                         SongListItem(
                           song = song!!,
