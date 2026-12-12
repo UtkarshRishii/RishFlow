@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="RishFlow Logo Option 1 - Sonic Crest">
+  <defs>
+    <linearGradient id="rf1-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14141C"/>
+      <stop offset="100%" stop-color="#0B0B10"/>
+    </linearGradient>
+    <linearGradient id="rf1-accent" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#FF3358"/>
+      <stop offset="55%" stop-color="#FF5640"/>
+      <stop offset="100%" stop-color="#FF8438"/>
+    </linearGradient>
+    <linearGradient id="rf1-glow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF3358" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FF8438" stop-opacity="0.04"/>
+    </linearGradient>
+  </defs>
+  <!-- Squircle Base -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#rf1-bg)"/>
+  <circle cx="256" cy="256" r="196" fill="url(#rf1-glow)"/>
+  <!-- Resonance Halo Arc -->
+  <path d="M 116 256 A 140 140 0 0 1 364 166" fill="none" stroke="url(#rf1-accent)" stroke-width="18" stroke-linecap="round" opacity="0.35"/>
+  <path d="M 396 256 A 140 140 0 0 1 148 346" fill="none" stroke="url(#rf1-accent)" stroke-width="18" stroke-linecap="round" opacity="0.35"/>
+  <!-- Bold Sonic R Pillar -->
+  <rect x="148" y="128" width="48" height="256" rx="24" fill="#FFFFFF"/>
+  <!-- Flowing Upper Crest + Play Leg -->
+  <path d="M 184 128 H 276 C 336 128 376 164 376 214 C 376 262 336 296 276 296 H 214 L 352 384 C 364 392 362 404 346 404 H 294 C 282 404 272 398 264 390 L 184 304 V 252 H 272 C 304 252 324 236 324 214 C 324 190 304 176 272 176 H 184 Z" fill="url(#rf1-accent)"/>
+  <!-- Soundwave Pulse Dot -->
+  <circle cx="172" cy="214" r="14" fill="url(#rf1-accent)"/>
+</svg>

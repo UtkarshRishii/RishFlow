@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="RishFlow Logo Option 5 - Acoustic Drop">
+  <defs>
+    <linearGradient id="rf5-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1D1614"/>
+      <stop offset="100%" stop-color="#100C0B"/>
+    </linearGradient>
+    <linearGradient id="rf5-gold" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#FFCA28"/>
+      <stop offset="55%" stop-color="#FF7043"/>
+      <stop offset="100%" stop-color="#FF3D57"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#rf5-bg)"/>
+  <!-- Liquid Pick / Acoustic Drop Silhouette -->
+  <path d="M 256 96 C 328 178 386 244 386 308 C 386 380 328 424 256 424 C 184 424 126 380 126 308 C 126 244 184 178 256 96 Z" fill="url(#rf5-gold)"/>
+  <!-- Tilted Eighth Note Cutout -->
+  <circle cx="232" cy="322" r="38" fill="#161110"/>
+  <rect x="252" y="192" width="24" height="130" rx="12" fill="#161110"/>
+  <path d="M 252 192 L 326 220 C 336 224 338 236 330 244 C 324 250 314 250 306 246 L 252 224 Z" fill="#161110"/>
+  <!-- Subtle Highlight Wave -->
+  <path d="M 164 316 C 170 356 202 384 244 388" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" opacity="0.45"/>
+</svg>

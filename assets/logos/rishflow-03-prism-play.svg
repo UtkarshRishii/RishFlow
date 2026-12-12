@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="RishFlow Logo Option 3 - Prism Play">
+  <defs>
+    <linearGradient id="rf3-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0D1719"/>
+      <stop offset="100%" stop-color="#091012"/>
+    </linearGradient>
+    <linearGradient id="rf3-teal" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#00F5A0"/>
+      <stop offset="100%" stop-color="#00B8D4"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#rf3-bg)"/>
+  <!-- Outer Soft Diamond Prism -->
+  <rect x="106" y="106" width="300" height="300" rx="68" transform="rotate(45 256 256)" fill="none" stroke="url(#rf3-teal)" stroke-width="22"/>
+  <!-- Play Glyph -->
+  <path d="M 212 172 C 212 158 228 150 240 158 L 352 238 C 362 245 362 267 352 274 L 240 354 C 228 362 212 354 212 340 Z" fill="url(#rf3-teal)"/>
+  <!-- Acoustic Flow Bars Inside Negative Space -->
+  <rect x="158" y="218" width="22" height="76" rx="11" fill="#FFFFFF"/>
+  <rect x="122" y="236" width="22" height="40" rx="11" fill="#FFFFFF" opacity="0.65"/>
+  <path d="M 244 210 L 312 256 L 244 302 Z" fill="#0B1416"/>
+</svg>

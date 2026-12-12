@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="RishFlow Logo Option 4 - Pulse Stream">
+  <defs>
+    <linearGradient id="rf4-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#190E29"/>
+      <stop offset="100%" stop-color="#0D0816"/>
+    </linearGradient>
+    <linearGradient id="rf4-bar" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7C4DFF"/>
+      <stop offset="50%" stop-color="#D500F9"/>
+      <stop offset="100%" stop-color="#FF4081"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#rf4-bg)"/>
+  <!-- Sweeping Horizon Flow Curve -->
+  <path d="M 88 334 Q 256 410 424 334" fill="none" stroke="url(#rf4-bar)" stroke-width="18" stroke-linecap="round" opacity="0.6"/>
+  <!-- 5 Sculpted Equalizer Pillars -->
+  <rect x="108" y="214" width="38" height="106" rx="19" fill="#FFFFFF" opacity="0.78"/>
+  <rect x="172" y="152" width="38" height="176" rx="19" fill="#FFFFFF"/>
+  <rect x="237" y="106" width="38" height="236" rx="19" fill="url(#rf4-bar)"/>
+  <rect x="302" y="142" width="38" height="186" rx="19" fill="#FFFFFF"/>
+  <rect x="366" y="198" width="38" height="122" rx="19" fill="url(#rf4-bar)"/>
+</svg>

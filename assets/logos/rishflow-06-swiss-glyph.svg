@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="RishFlow Logo Option 6 - Swiss Glyph">
+  <defs>
+    <linearGradient id="rf6-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#18181B"/>
+      <stop offset="100%" stop-color="#0E0E10"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#rf6-bg)"/>
+  <!-- Swiss Disc -->
+  <circle cx="256" cy="256" r="154" fill="#FFFFFF"/>
+  <!-- Negative-Space Flow Channel -->
+  <path d="M 118 286 C 174 226 228 226 266 266 C 304 306 350 296 394 226" fill="none" stroke="#141416" stroke-width="34" stroke-linecap="round"/>
+  <!-- Signal Coral Accent Node -->
+  <circle cx="310" cy="186" r="30" fill="#FF3B30"/>
+  <circle cx="202" cy="326" r="20" fill="#141416"/>
+</svg>

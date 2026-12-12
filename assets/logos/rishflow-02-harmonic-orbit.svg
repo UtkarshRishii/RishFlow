@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="RishFlow Logo Option 2 - Harmonic Orbit">
+  <defs>
+    <linearGradient id="rf2-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1024"/>
+      <stop offset="100%" stop-color="#121A3A"/>
+    </linearGradient>
+    <linearGradient id="rf2-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#5B4BFF"/>
+      <stop offset="50%" stop-color="#229BFF"/>
+      <stop offset="100%" stop-color="#00E5FF"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#rf2-bg)"/>
+  <!-- Outer Vinyl Orbit -->
+  <circle cx="256" cy="256" r="168" fill="none" stroke="url(#rf2-grad)" stroke-width="26" stroke-dasharray="320 75 180 75" stroke-linecap="round"/>
+  <!-- Inner Groove -->
+  <circle cx="256" cy="256" r="118" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-opacity="0.22" stroke-dasharray="220 90"/>
+  <!-- Dynamic S-Wave Flow Ribbon -->
+  <path d="M 134 294 C 166 206 218 176 256 226 C 294 276 346 246 378 158" fill="none" stroke="url(#rf2-grad)" stroke-width="34" stroke-linecap="round"/>
+  <path d="M 134 354 C 166 266 218 236 256 286 C 294 336 346 306 378 218" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round"/>
+  <!-- Center Spindle -->
+  <circle cx="256" cy="256" r="24" fill="#FFFFFF"/>
+  <circle cx="256" cy="256" r="9" fill="#0B1024"/>
+</svg>

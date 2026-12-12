@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RishFlow — Brand Logo Preview Gallery</title>
+  <style>
+    :root {
+      --bg: #0c0d12;
+      --surface: #151722;
+      --surface-alt: #1d2030;
+      --border: #2a2e42;
+      --text: #f3f4f8;
+      --muted: #9aa0b4;
+      --accent: #ff4757;
+      --accent-soft: rgba(255, 71, 87, 0.14);
+    }
+    body.light {
+      --bg: #f4f5f8;
+      --surface: #ffffff;
+      --surface-alt: #eef0f5;
+      --border: #d9dde8;
+      --text: #12141c;
+      --muted: #5a6075;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 32px 24px 64px;
+      transition: background 0.2s, color 0.2s;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 28px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    button {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .selection-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 14px;
+    }
+    .selection-banner strong { color: var(--accent); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+    .card:hover { transform: translateY(-2px); }
+    .card.selected { border-color: var(--accent); }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      color: var(--muted);
+    }
+    .card.selected .badge {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .stage {
+      background: var(--surface-alt);
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+    }
+    .logo-hero {
+      width: 128px;
+      height: 128px;
+      object-fit: contain;
+      transition: border-radius 0.2s, filter 0.2s;
+    }
+    .shape-circle .logo-hero { border-radius: 50%; }
+    .shape-square .logo-hero { border-radius: 12px; }
+    .sizes {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .size-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .title { font-size: 18px; font-weight: 700; margin: 0; }
+    .desc { font-size: 13px; color: var(--muted); margin: 0; }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    .swatches { display: flex; gap: 6px; }
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>RishFlow — Logo Concept Gallery</h1>
+        <p>Music, Your Way. &middot; Developer: OG RISHI &middot; Compare 6 distinct SVG concepts</p>
+      </div>
+      <div class="controls">
+        <button id="themeBtn" onclick="toggleTheme()">Toggle Light / Dark</button>
+        <button id="shapeSquircle" class="active" onclick="setShape('squircle')">Squircle</button>
+        <button id="shapeCircle" onclick="setShape('circle')">Circle Mask</button>
+      </div>
+    </header>
+
+    <div class="selection-banner">
+      <div>
+        Selected Preferred Logo: <strong id="selectedName">Option 1 — Sonic Crest</strong>
+        <span id="selectedFile" style="color: var(--muted); margin-left: 8px;">(assets/logos/rishflow-01-sonic-crest.svg — currently applied to app)</span>
+      </div>
+      <div style="color: var(--muted); font-size: 12px;">Click any card below to compare &amp; mark your preference</div>
+    </div>
+
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <script>
+    const logos = [
+      {
+        id: 1,
+        name: "Sonic Crest",
+        file: "rishflow-01-sonic-crest.svg",
+        tag: "Currently Applied",
+        desc: "Bold geometric 'R' pillar fused with a flowing crimson-coral play wave and subtle acoustic halo arcs.",
+        colors: ["#14141C", "#FF3358", "#FF8438", "#FFFFFF"]
+      },
+      {
+        id: 2,
+        name: "Harmonic Orbit",
+        file: "rishflow-02-harmonic-orbit.svg",
+        tag: "Option 2",
+        desc: "Concentric vinyl orbit rings crossed by a sweeping electric indigo-to-cyan S-curve flow ribbon.",
+        colors: ["#0B1024", "#5B4BFF", "#00E5FF", "#FFFFFF"]
+      },
+      {
+        id: 3,
+        name: "Prism Play",
+        file: "rishflow-03-prism-play.svg",
+        tag: "Option 3",
+        desc: "Faceted diamond prism housing an emerald-mint play triangle paired with minimal equalizer bars.",
+        colors: ["#0D1719", "#00F5A0", "#00B8D4", "#FFFFFF"]
+      },
+      {
+        id: 4,
+        name: "Pulse Stream",
+        file: "rishflow-04-pulse-stream.svg",
+        tag: "Option 4",
+        desc: "Five sculpted equalizer pillars tracing an ascending rhythm silhouette over a violet-magenta horizon arc.",
+        colors: ["#190E29", "#7C4DFF", "#D500F9", "#FF4081"]
+      },
+      {
+        id: 5,
+        name: "Acoustic Drop",
+        file: "rishflow-05-acoustic-drop.svg",
+        tag: "Option 5",
+        desc: "Fluid acoustic pick / droplet silhouette cradling a clean negative-space eighth note in warm amber-coral.",
+        colors: ["#1D1614", "#FFCA28", "#FF7043", "#FF3D57"]
+      },
+      {
+        id: 6,
+        name: "Swiss Glyph",
+        file: "rishflow-06-swiss-glyph.svg",
+        tag: "Option 6",
+        desc: "High-contrast modernist vinyl disc sliced by a flowing soundwave channel and signal coral accent node.",
+        colors: ["#18181B", "#FFFFFF", "#FF3B30", "#141416"]
+      }
+    ];
+
+    let selectedId = 1;
+    const grid = document.getElementById("grid");
+
+    function render() {
+      grid.innerHTML = logos.map(l => `
+        <div class="card ${l.id === selectedId ? 'selected' : ''}" onclick="selectLogo(${l.id})">
+          <div class="card-top">
+            <span class="badge">${l.id === selectedId ? 'Selected · ' : ''}${l.tag}</span>
+            <div class="swatches">
+              ${l.colors.map(c => `<span class="swatch" style="background:${c}"></span>`).join('')}
+            </div>
+          </div>
+          <div class="stage">
+            <img class="logo-hero" src="${l.file}" alt="${l.name}" />
+            <div class="sizes">
+              <div class="size-row"><img src="${l.file}" width="48" height="48" alt="" /><span>48px</span></div>
+              <div class="size-row"><img src="${l.file}" width="24" height="24" alt="" /><span>24px</span></div>
+            </div>
+          </div>
+          <h2 class="title">${l.id}. ${l.name}</h2>
+          <p class="desc">${l.desc}</p>
+          <div class="meta">
+            <span>${l.file}</span>
+            <span>512 &times; 512 SVG</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function selectLogo(id) {
+      selectedId = id;
+      const item = logos.find(x => x.id === id);
+      document.getElementById("selectedName").textContent = `Option ${item.id} — ${item.name}`;
+      document.getElementById("selectedFile").textContent = `(assets/logos/${item.file})`;
+      render();
+    }
+
+    function toggleTheme() {
+      document.body.classList.toggle("light");
+    }
+
+    function setShape(shape) {
+      document.body.classList.remove("shape-circle", "shape-squircle");
+      if (shape === "circle") document.body.classList.add("shape-circle");
+      document.getElementById("shapeSquircle").classList.toggle("active", shape === "squircle");
+      document.getElementById("shapeCircle").classList.toggle("active", shape === "circle");
+    }
+
+    render();
+  </script>
+</body>
+</html>
