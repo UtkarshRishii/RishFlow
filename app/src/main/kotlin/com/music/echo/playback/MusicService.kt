@@ -4373,6 +4373,38 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
       return
     }
 
+    if (
+      error.errorCode == PlaybackException.ERROR_CODE_REMOTE_ERROR &&
+        mediaId != null &&
+        isNetworkConnected.value &&
+        !mediaId.startsWith("addon_") &&
+        !mediaId.startsWith("navidrome_") &&
+        !mediaId.startsWith("jellyfin_") &&
+        (currentMediaIdRetryCount[mediaId] ?: 0) < 1
+    ) {
+      Timber.tag(TAG).d("Remote extraction error detected for $mediaId, rotating session and retrying once")
+      incrementRetryCount(mediaId)
+      retryJob?.cancel()
+      retryJob = scope.launch {
+        if (YouTube.cookie.isNullOrBlank()) {
+          runCatching { echo.music.iad1tya.utils.BotDetectionMitigator.rotateGuestSession() }
+        }
+        performAggressiveCacheClear(mediaId)
+        val currentIndex = player.currentMediaItemIndex
+        val currentPosition = player.currentPosition
+        if (currentIndex != C.INDEX_UNSET) {
+          player.seekTo(currentIndex, currentPosition)
+          player.prepare()
+          if (player.playWhenReady) {
+            player.play()
+          }
+        } else {
+          handleFinalFailure()
+        }
+      }
+      return
+    }
+
     if (dataStore.get(AutoSkipNextOnErrorKey, false)) {
       Timber.tag(TAG).d("Auto-skipping to next track due to unrecoverable error")
       skipOnError()
@@ -5254,7 +5286,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
               }
               else ->
                 throw PlaybackException(
-                  getString(R.string.error_unknown),
+                  throwable.message?.takeIf { it.isNotBlank() } ?: getString(R.string.error_unknown),
                   throwable,
                   PlaybackException.ERROR_CODE_REMOTE_ERROR,
                 )

@@ -71,9 +71,36 @@ object InnerTubeXResolver {
   fun init(context: Context) {
     val app = context.applicationContext
     prefs = app.getSharedPreferences("innertubex_player_config", Context.MODE_PRIVATE)
+    if (prefs?.getString("json", "").isNullOrBlank()) {
+      runCatching {
+        app.assets.open("player_configs.json").bufferedReader().use { it.readText() }
+      }
+        .getOrNull()
+        ?.takeIf { it.isNotBlank() }
+        ?.let { bundled ->
+          prefs?.edit()?.putString("json", bundled)?.apply()
+        }
+    }
     poTokens = PoTokenGenerator()
     playerDir = File(app.filesDir, "innertubex_players").apply { mkdirs() }
     scope.launch { warm(WARM_DELAY_MS) }
+  }
+
+  private fun currentLocale(): YouTubeLocale {
+    val src = com.music.innertube.YouTube.locale
+    return YouTubeLocale(
+      gl = src.gl.ifBlank { "US" },
+      hl = src.hl.ifBlank { "en" },
+    )
+  }
+
+  private suspend fun resolvedVisitorData(): String? {
+    val existing =
+      com.music.innertube.YouTube.visitorData?.takeIf { it.isNotBlank() && it != "null" }
+    if (existing != null) return existing
+    return runCatching { com.music.innertube.YouTube.refreshVisitorData().getOrNull() }
+      .getOrNull()
+      ?.takeIf { it.isNotBlank() && it != "null" }
   }
 
   /**
@@ -89,14 +116,14 @@ object InnerTubeXResolver {
       val start = SystemClock.elapsedRealtime()
       runCatching {
         innerTube.cookie = com.music.innertube.YouTube.cookie
-        innerTube.visitorData = com.music.innertube.YouTube.visitorData
-        innerTube.locale = YouTubeLocale(gl = "US", hl = "en")
+        innerTube.visitorData = resolvedVisitorData()
+        innerTube.locale = currentLocale()
         extractor.prewarm()
       }
         .onFailure { if (it is CancellationException) throw it }
         .onFailure { Timber.tag(TAG).w("InnerTubeX warm-up failed: ${it.message}") }
         .onSuccess {
-          Timber.tag(TAG).d(TAG, "InnerTubeX warmed in ${SystemClock.elapsedRealtime() - start}ms")
+          Timber.tag(TAG).d("InnerTubeX warmed in ${SystemClock.elapsedRealtime() - start}ms")
         }
     }
   }
@@ -144,13 +171,15 @@ object InnerTubeXResolver {
         visitorData: String,
         cookie: String?,
       ): PoTokenResult? =
-        poTokens?.getWebClientPoToken(videoId, visitorData)?.let { token ->
-          PoTokenResult(
-            playerRequestToken = token.playerRequestPoToken,
-            streamingDataToken = token.streamingDataPoToken,
-            visitorData = visitorData,
-          )
-        }
+        runCatching { poTokens?.getWebClientPoToken(videoId, visitorData) }
+          .getOrNull()
+          ?.let { token ->
+            PoTokenResult(
+              playerRequestToken = token.playerRequestPoToken,
+              streamingDataToken = token.streamingDataPoToken,
+              visitorData = visitorData,
+            )
+          }
 
       override suspend fun close() {}
     }
@@ -167,9 +196,9 @@ object InnerTubeXResolver {
         )
       }
       install(HttpTimeout) {
-        requestTimeoutMillis = 30_000
-        connectTimeoutMillis = 15_000
-        socketTimeoutMillis = 20_000
+        requestTimeoutMillis = 15_000
+        connectTimeoutMillis = 8_000
+        socketTimeoutMillis = 12_000
       }
       expectSuccess = false
     }
@@ -254,8 +283,8 @@ object InnerTubeXResolver {
     requireM4a: Boolean = false,
   ): Extracted? {
     innerTube.cookie = com.music.innertube.YouTube.cookie
-    innerTube.visitorData = com.music.innertube.YouTube.visitorData
-    innerTube.locale = YouTubeLocale(gl = "US", hl = "en")
+    innerTube.visitorData = resolvedVisitorData()
+    innerTube.locale = currentLocale()
     val stream =
       extractor.extract(
         videoId = videoId,
@@ -272,7 +301,10 @@ object InnerTubeXResolver {
           },
         clientPlaybackNonce = generateClientPlaybackNonce(),
       ) ?: return null
-    check(stream.sabrBootstrap == null) { "SABR is not supported by this playback engine" }
+    if (stream.sabrBootstrap != null) {
+      Timber.tag(TAG).w("InnerTubeX returned SABR stream for $videoId; yielding to fallback")
+      return null
+    }
     val mime = stream.mimeType.orEmpty()
     val extracted =
       Extracted(
