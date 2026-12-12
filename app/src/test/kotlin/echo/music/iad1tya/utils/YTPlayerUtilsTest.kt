@@ -2,7 +2,6 @@ package echo.music.iad1tya.utils
 
 import android.content.Context
 import android.net.ConnectivityManager
-import androidx.test.core.app.ApplicationProvider
 import com.music.innertube.models.ResponseContext
 import com.music.innertube.models.response.PlayerResponse
 import echo.music.iad1tya.constants.AudioQuality
@@ -13,6 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -66,7 +66,7 @@ class YTPlayerUtilsTest {
     )
 
   private fun connectivityManager(): ConnectivityManager =
-    ApplicationProvider.getApplicationContext<Context>()
+    RuntimeEnvironment.getApplication()
       .getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
   @Test
