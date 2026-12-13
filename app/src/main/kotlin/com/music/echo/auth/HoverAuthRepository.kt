@@ -306,7 +306,15 @@ class HoverAuthRepository @Inject constructor(
         )
       }
 
-      val signInErr = (signInAttempt as? ClerkResult.Failure)?.errorMessage?.lowercase().orEmpty()
+      val signInErr =
+        when (signInAttempt) {
+          is ClerkResult.Failure ->
+            (signInAttempt.error?.firstMessage()
+                ?: signInAttempt.shortErrorMessageOrNull()
+                ?: signInAttempt.errorMessage)
+              .lowercase()
+          is ClerkResult.Success -> ""
+        }
       val notFound =
         signInErr.contains("couldn't find") ||
           signInErr.contains("not found") ||
@@ -475,7 +483,7 @@ class HoverAuthRepository @Inject constructor(
             )
           }
         }
-        null -> {
+        OAuthResult.Outcome.Empty -> {
           val user = Clerk.user
           if (user != null) {
             val evaluated = evaluateUser(user)
