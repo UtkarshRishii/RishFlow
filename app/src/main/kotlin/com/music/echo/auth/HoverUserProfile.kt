@@ -113,6 +113,7 @@ sealed interface HoverAuthSessionState {
     val existingPhone: String = "",
     val existingUsername: String = "",
     val phoneVerified: Boolean = false,
+    val emailVerified: Boolean = false,
   ) : HoverAuthSessionState
 
   data class Authenticated(val profile: HoverUserProfile) : HoverAuthSessionState

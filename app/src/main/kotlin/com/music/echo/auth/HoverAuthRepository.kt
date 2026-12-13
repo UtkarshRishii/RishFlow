@@ -103,7 +103,7 @@ class HoverAuthRepository @Inject constructor(
     val cachedUsername = prefs[HoverAuthPreferences.UsernameKey].orEmpty()
     val cachedPhone = prefs[HoverAuthPreferences.PhoneKey].orEmpty()
 
-    if (cachedCompleted && cachedUid == user.uid && cachedUsername.isNotBlank() && cachedPhone.isNotBlank()) {
+    if (cachedCompleted && cachedUid == user.uid && cachedUsername.isNotBlank()) {
       _sessionState.value =
         HoverAuthSessionState.Authenticated(
           HoverUserProfile(
@@ -112,7 +112,7 @@ class HoverAuthRepository @Inject constructor(
             displayName = prefs[HoverAuthPreferences.DisplayNameKey].orEmpty().ifBlank { cachedUsername },
             email = prefs[HoverAuthPreferences.EmailKey].orEmpty().ifBlank { user.email.orEmpty() },
             phoneNumber = cachedPhone,
-            phoneVerified = true,
+            phoneVerified = cachedPhone.isNotBlank(),
             photoUrl = prefs[HoverAuthPreferences.PhotoUrlKey].orEmpty(),
             authProvider = prefs[HoverAuthPreferences.AuthProviderKey].orEmpty().ifBlank { "multi" },
           ),
@@ -134,14 +134,23 @@ class HoverAuthRepository @Inject constructor(
         }.getOrNull()
       } else null
 
+    val providerIds = user.providerData.map { it.providerId }
+    val providerId = inferPrimaryProvider(user, remoteProfile?.authProvider)
+    if (providerId == "email" && !user.isEmailVerified) {
+      runCatching { user.reload().awaitResult() }
+    }
+
     val hasVerifiedPhone =
       (remoteProfile?.phoneVerified == true && remoteProfile.phoneNumber.isNotBlank()) ||
         !user.phoneNumber.isNullOrBlank()
+    val hasGoogle = "google.com" in providerIds
+    val hasVerifiedEmail = user.isEmailVerified
+    val isIdentityVerified = hasVerifiedPhone || hasGoogle || hasVerifiedEmail
+
     val resolvedUsername = remoteProfile?.username.orEmpty()
     val resolvedPhone = remoteProfile?.phoneNumber.orEmpty().ifBlank { user.phoneNumber.orEmpty() }
-    val providerId = inferPrimaryProvider(user, remoteProfile?.authProvider)
 
-    if (hasVerifiedPhone && resolvedUsername.isNotBlank()) {
+    if (isIdentityVerified && resolvedUsername.isNotBlank()) {
       val completeProfile =
         (remoteProfile
           ?: HoverUserProfile(
@@ -150,11 +159,11 @@ class HoverAuthRepository @Inject constructor(
             displayName = user.displayName.orEmpty().ifBlank { resolvedUsername },
             email = user.email.orEmpty(),
             phoneNumber = resolvedPhone,
-            phoneVerified = true,
+            phoneVerified = hasVerifiedPhone,
             photoUrl = user.photoUrl?.toString().orEmpty(),
             authProvider = providerId,
           ))
-          .copy(phoneVerified = true, phoneNumber = resolvedPhone)
+          .copy(phoneVerified = hasVerifiedPhone, phoneNumber = resolvedPhone)
       cacheProfileLocally(completeProfile)
       return HoverAuthSessionState.Authenticated(completeProfile)
     }
@@ -168,6 +177,7 @@ class HoverAuthRepository @Inject constructor(
       existingPhone = resolvedPhone,
       existingUsername = resolvedUsername,
       phoneVerified = hasVerifiedPhone,
+      emailVerified = hasVerifiedEmail,
     )
   }
 
@@ -215,7 +225,8 @@ class HoverAuthRepository @Inject constructor(
         ).awaitResult()
       }
 
-      // Hold in NeedsCompletion until mandatory phone OTP finishes
+      user.sendEmailVerification().awaitResult()
+
       _sessionState.value =
         HoverAuthSessionState.NeedsCompletion(
           uid = user.uid,
@@ -224,8 +235,35 @@ class HoverAuthRepository @Inject constructor(
           existingDisplayName = cleanUsername,
           existingUsername = cleanUsername,
           phoneVerified = false,
+          emailVerified = user.isEmailVerified,
         )
       user
+    }.mapErrorMessage()
+
+  suspend fun resendEmailVerification(): Result<Unit> =
+    runCatching {
+      val auth = requireNotNull(firebaseAuth) { "Firebase Auth is not initialized." }
+      val user = requireNotNull(auth.currentUser) { "You must be signed in first." }
+      user.sendEmailVerification().awaitResult()
+      Unit
+    }.mapErrorMessage()
+
+  suspend fun checkEmailVerifiedAndComplete(
+    desiredUsername: String,
+  ): Result<HoverUserProfile> =
+    runCatching {
+      val auth = requireNotNull(firebaseAuth) { "Firebase Auth is not initialized." }
+      val user = requireNotNull(auth.currentUser) { "You must be signed in first." }
+      user.reload().awaitResult()
+      val refreshedUser = auth.currentUser ?: user
+      require(refreshedUser.isEmailVerified) {
+        "Email not verified yet. Open the verification link sent to ${refreshedUser.email.orEmpty()}, then tap Continue."
+      }
+      completeUsernameSetupInternal(
+        user = refreshedUser,
+        desiredUsername = desiredUsername.ifBlank { refreshedUser.displayName.orEmpty() },
+        emailOverride = refreshedUser.email,
+      )
     }.mapErrorMessage()
 
   suspend fun signInWithEmailPassword(email: String, password: String): Result<HoverAuthSessionState> =
@@ -474,71 +512,84 @@ class HoverAuthRepository @Inject constructor(
     runCatching {
       val auth = requireNotNull(firebaseAuth) { "Firebase Auth is not initialized." }
       val user = requireNotNull(auth.currentUser) { "You must be signed in first." }
-      val cleanUsername = desiredUsername.trim()
-      require(HoverAuthValidators.isValidUsername(cleanUsername)) {
-        "Username must be 3-24 characters (letters, numbers, _)."
-      }
-      val available = isUsernameAvailable(cleanUsername, currentUid = user.uid).getOrDefault(true)
-      require(available) { "Username @$cleanUsername is already taken. Try another one." }
-
-      val db = firestore
-      val existingRemote =
-        if (db != null) {
-          runCatching {
-            val snap = db.collection("users").document(user.uid).get().awaitResult()
-            if (snap.exists()) HoverUserProfile.fromMap(user.uid, snap.data) else null
-          }.getOrNull()
-        } else null
-
-      val resolvedPhone = user.phoneNumber.orEmpty().ifBlank { existingRemote?.phoneNumber.orEmpty() }
-      require(resolvedPhone.isNotBlank()) { "Phone OTP verification is mandatory before continuing." }
-
-      val now = System.currentTimeMillis()
-      val profile =
-        HoverUserProfile(
-          uid = user.uid,
-          username = cleanUsername,
-          usernameLower = HoverAuthValidators.normalizeUsername(cleanUsername),
-          displayName = user.displayName.orEmpty().ifBlank { cleanUsername },
-          email =
-            emailOverride?.trim()?.takeIf { it.isNotBlank() }
-              ?: user.email.orEmpty().ifBlank { existingRemote?.email.orEmpty() },
-          phoneNumber = resolvedPhone,
-          phoneVerified = true,
-          photoUrl = user.photoUrl?.toString().orEmpty().ifBlank { existingRemote?.photoUrl.orEmpty() },
-          authProvider = inferPrimaryProvider(user, existingRemote?.authProvider),
-          role = existingRemote?.role?.ifBlank { "listener" } ?: "listener",
-          createdAt = existingRemote?.createdAt ?: now,
-          updatedAt = now,
-        )
-
-      if (db != null) {
-        val unameRef = db.collection("usernames").document(profile.usernameLower)
-        val snap = runCatching { unameRef.get().awaitResult() }.getOrNull()
-        if (snap == null || !snap.exists()) {
-          unameRef
-            .set(
-              mapOf(
-                "uid" to profile.uid,
-                "username" to profile.username,
-                "createdAt" to (existingRemote?.createdAt ?: now),
-              ),
-            )
-            .awaitResult()
-        }
-        db.collection("users").document(profile.uid).set(profile.toFirestoreMap()).awaitResult()
-      }
-
-      runCatching {
-        user.updateProfile(
-          UserProfileChangeRequest.Builder().setDisplayName(cleanUsername).build(),
-        ).awaitResult()
-      }
-
-      cacheProfileLocally(profile)
-      _sessionState.value = HoverAuthSessionState.Authenticated(profile)
-      profile
+      completeUsernameSetupInternal(user, desiredUsername, emailOverride)
     }.mapErrorMessage()
+
+  private suspend fun completeUsernameSetupInternal(
+    user: FirebaseUser,
+    desiredUsername: String,
+    emailOverride: String?,
+  ): HoverUserProfile {
+    val cleanUsername = desiredUsername.trim()
+    require(HoverAuthValidators.isValidUsername(cleanUsername)) {
+      "Username must be 3-24 characters (letters, numbers, _)."
+    }
+    val available = isUsernameAvailable(cleanUsername, currentUid = user.uid).getOrDefault(true)
+    require(available) { "Username @$cleanUsername is already taken. Try another one." }
+
+    val db = firestore
+    val existingRemote =
+      if (db != null) {
+        runCatching {
+          val snap = db.collection("users").document(user.uid).get().awaitResult()
+          if (snap.exists()) HoverUserProfile.fromMap(user.uid, snap.data) else null
+        }.getOrNull()
+      } else null
+
+    val providerIds = user.providerData.map { it.providerId }
+    val resolvedPhone = user.phoneNumber.orEmpty().ifBlank { existingRemote?.phoneNumber.orEmpty() }
+    val hasVerifiedIdentity =
+      resolvedPhone.isNotBlank() || "google.com" in providerIds || user.isEmailVerified
+    require(hasVerifiedIdentity) {
+      "Please verify your email link or phone number before continuing."
+    }
+
+    val now = System.currentTimeMillis()
+    val profile =
+      HoverUserProfile(
+        uid = user.uid,
+        username = cleanUsername,
+        usernameLower = HoverAuthValidators.normalizeUsername(cleanUsername),
+        displayName = user.displayName.orEmpty().ifBlank { cleanUsername },
+        email =
+          emailOverride?.trim()?.takeIf { it.isNotBlank() }
+            ?: user.email.orEmpty().ifBlank { existingRemote?.email.orEmpty() },
+        phoneNumber = resolvedPhone,
+        phoneVerified = resolvedPhone.isNotBlank(),
+        photoUrl = user.photoUrl?.toString().orEmpty().ifBlank { existingRemote?.photoUrl.orEmpty() },
+        authProvider = inferPrimaryProvider(user, existingRemote?.authProvider),
+        role = existingRemote?.role?.ifBlank { "listener" } ?: "listener",
+        createdAt = existingRemote?.createdAt ?: now,
+        updatedAt = now,
+      )
+
+    if (db != null) {
+      val unameRef = db.collection("usernames").document(profile.usernameLower)
+      val snap = runCatching { unameRef.get().awaitResult() }.getOrNull()
+      if (snap == null || !snap.exists()) {
+        unameRef
+          .set(
+            mapOf(
+              "uid" to profile.uid,
+              "username" to profile.username,
+              "createdAt" to (existingRemote?.createdAt ?: now),
+            ),
+          )
+          .awaitResult()
+      }
+      db.collection("users").document(profile.uid).set(profile.toFirestoreMap()).awaitResult()
+    }
+
+    runCatching {
+      user.updateProfile(
+        UserProfileChangeRequest.Builder().setDisplayName(cleanUsername).build(),
+      ).awaitResult()
+    }
+
+    cacheProfileLocally(profile)
+    _sessionState.value = HoverAuthSessionState.Authenticated(profile)
+    return profile
+  }
 
   suspend fun updateUsername(desiredUsername: String): Result<HoverUserProfile> =
     runCatching {
@@ -671,10 +722,12 @@ private fun <T> Result<T>.mapErrorMessage(): Result<T> =
           }
         else -> {
           val raw = throwable.localizedMessage.orEmpty()
-          if (raw.contains("certificate hash", ignoreCase = true) || raw.contains("17028")) {
-            "App SHA-1/SHA-256 fingerprint is missing in Firebase Console (hovermusic -> com.ogrishi.hovermusic). Register the app's fingerprint and download updated google-services.json."
-          } else {
-            raw.ifBlank { "Something went wrong. Please try again." }
+          when {
+            raw.contains("BILLING_NOT_ENABLED", ignoreCase = true) ->
+              "Phone SMS OTP requires Firebase Blaze billing (or a Test Phone Number) on project 'hovermusic'. Please use Continue with Email or Google instead."
+            raw.contains("certificate hash", ignoreCase = true) || raw.contains("17028") ->
+              "App SHA-1/SHA-256 fingerprint is missing in Firebase Console (hovermusic -> com.ogrishi.hovermusic). Register the app's fingerprint and download updated google-services.json."
+            else -> raw.ifBlank { "Something went wrong. Please try again." }
           }
         }
       }

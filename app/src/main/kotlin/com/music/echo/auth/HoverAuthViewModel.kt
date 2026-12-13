@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 enum class HoverAuthStep {
   LANDING,
   EMAIL_FLOW,
+  EMAIL_VERIFY,
   PHONE_FLOW,
   OTP_VERIFY,
   COMPLETE_PROFILE,
@@ -64,11 +65,17 @@ class HoverAuthViewModel @Inject constructor(
       repository.sessionState.collect { session ->
         if (session is HoverAuthSessionState.NeedsCompletion) {
           _uiState.update { cur ->
-            if (cur.isBusy || cur.step == HoverAuthStep.OTP_VERIFY || cur.step == HoverAuthStep.EMAIL_FLOW) {
+            if (cur.isBusy || cur.step == HoverAuthStep.OTP_VERIFY || cur.step == HoverAuthStep.EMAIL_FLOW || cur.step == HoverAuthStep.EMAIL_VERIFY) {
               cur
             } else {
+              val nextStep =
+                if (session.provider == "email" && !session.emailVerified) {
+                  HoverAuthStep.EMAIL_VERIFY
+                } else {
+                  HoverAuthStep.COMPLETE_PROFILE
+                }
               cur.copy(
-                step = HoverAuthStep.COMPLETE_PROFILE,
+                step = nextStep,
                 activeProvider = session.provider,
                 email = cur.email.ifBlank { session.existingEmail },
                 username = cur.username.ifBlank { session.existingUsername },
@@ -166,7 +173,7 @@ class HoverAuthViewModel @Inject constructor(
                   activeProvider = "google",
                   email = newState.existingEmail,
                   username = newState.existingUsername,
-                  infoMessage = "Pick your Hover username & verify phone OTP to secure your account.",
+                  infoMessage = "Pick your Hover @username to enter Hover Music.",
                 )
               }
             }
@@ -198,13 +205,21 @@ class HoverAuthViewModel @Inject constructor(
           .onSuccess { newState ->
             when (newState) {
               is HoverAuthSessionState.NeedsCompletion -> {
+                val targetStep =
+                  if (!newState.emailVerified) HoverAuthStep.EMAIL_VERIFY
+                  else HoverAuthStep.COMPLETE_PROFILE
                 _uiState.update {
                   it.copy(
                     isBusy = false,
-                    step = HoverAuthStep.COMPLETE_PROFILE,
+                    step = targetStep,
                     activeProvider = "email",
                     username = newState.existingUsername,
-                    infoMessage = "Mandatory OTP verification required to finish activating your account.",
+                    infoMessage =
+                      if (targetStep == HoverAuthStep.EMAIL_VERIFY) {
+                        "Verify the email link sent to ${state.email.trim()}, then tap Continue."
+                      } else {
+                        "Pick your Hover @username to complete setup."
+                      },
                   )
                 }
               }
@@ -218,8 +233,6 @@ class HoverAuthViewModel @Inject constructor(
       return
     }
 
-    // Email Sign Up validates Username + Email + Password + Phone FIRST and triggers OTP
-    // BEFORE creating any Firebase account so no broken half-created users ever remain!
     if (!HoverAuthValidators.isValidUsername(state.username)) {
       _uiState.update { it.copy(errorMessage = "Username must be 3-24 characters (letters, numbers, _).") }
       return
@@ -228,21 +241,72 @@ class HoverAuthViewModel @Inject constructor(
       _uiState.update { it.copy(errorMessage = "Password must be at least 6 characters.") }
       return
     }
-    val e164 = HoverAuthValidators.formatPhoneE164(state.countryCode, state.phoneLocal)
-    if (!HoverAuthValidators.isValidPhoneE164(e164)) {
-      _uiState.update { it.copy(errorMessage = "Enter a valid mobile number with country code for OTP.") }
-      return
-    }
 
     _uiState.update {
       it.copy(
         isBusy = true,
         errorMessage = null,
-        formattedPhoneE164 = e164,
+        infoMessage = null,
         activeProvider = "email",
       )
     }
-    sendOtpInternal(activity, e164, forceResend = false)
+    viewModelScope.launch {
+      repository
+        .signUpWithEmailPassword(
+          email = state.email,
+          password = state.password,
+          username = state.username,
+        )
+        .onSuccess {
+          startResendCountdown()
+          _uiState.update {
+            it.copy(
+              isBusy = false,
+              step = HoverAuthStep.EMAIL_VERIFY,
+              infoMessage = "Verification link sent to ${state.email.trim()}.",
+            )
+          }
+        }
+        .onFailure { err ->
+          _uiState.update { it.copy(isBusy = false, errorMessage = err.message) }
+        }
+    }
+  }
+
+  fun resendEmailVerification() {
+    _uiState.update { it.copy(isBusy = true, errorMessage = null, infoMessage = null) }
+    viewModelScope.launch {
+      repository
+        .resendEmailVerification()
+        .onSuccess {
+          startResendCountdown()
+          _uiState.update {
+            it.copy(
+              isBusy = false,
+              infoMessage = "Fresh verification link sent to ${it.email.trim()}.",
+            )
+          }
+        }
+        .onFailure { err ->
+          _uiState.update { it.copy(isBusy = false, errorMessage = err.message) }
+        }
+    }
+  }
+
+  fun confirmEmailVerified() {
+    val cur = _uiState.value
+    _uiState.update { it.copy(isBusy = true, errorMessage = null) }
+    viewModelScope.launch {
+      repository
+        .checkEmailVerifiedAndComplete(cur.username)
+        .onSuccess {
+          countdownJob?.cancel()
+          _uiState.update { it.copy(isBusy = false) }
+        }
+        .onFailure { err ->
+          _uiState.update { it.copy(isBusy = false, errorMessage = err.message) }
+        }
+    }
   }
 
   fun sendPasswordReset() {
@@ -321,10 +385,12 @@ class HoverAuthViewModel @Inject constructor(
         override fun onVerificationFailed(e: FirebaseException) {
           val raw = e.localizedMessage.orEmpty()
           val friendly =
-            if (raw.contains("certificate hash", ignoreCase = true) || raw.contains("17028")) {
-              "Firebase requires this app's SHA-1 / SHA-256 fingerprint registered in Project Settings -> com.ogrishi.hovermusic, and Phone Auth enabled."
-            } else {
-              raw.ifBlank { "Failed to send SMS OTP. Check Firebase Phone Auth settings." }
+            when {
+              raw.contains("BILLING_NOT_ENABLED", ignoreCase = true) ->
+                "Phone SMS OTP requires Firebase Blaze billing (or a Test Phone Number) on project 'hovermusic'. Use Continue with Email or Google on the free Spark plan."
+              raw.contains("certificate hash", ignoreCase = true) || raw.contains("17028") ->
+                "Firebase requires this app's SHA-1 / SHA-256 fingerprint registered in Project Settings -> com.ogrishi.hovermusic, and Phone Auth enabled."
+              else -> raw.ifBlank { "Failed to send SMS OTP. Check Firebase Phone Auth settings." }
             }
           _uiState.update {
             it.copy(
