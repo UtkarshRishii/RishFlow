@@ -16,7 +16,6 @@ import kotlinx.coroutines.launch
 enum class HoverAuthStep {
   LANDING,
   EMAIL_FLOW,
-  PHONE_FLOW,
   OTP_VERIFY,
   RESET_PASSWORD,
   COMPLETE_PROFILE,
@@ -29,8 +28,6 @@ data class HoverAuthUiState(
   val email: String = "",
   val password: String = "",
   val newPassword: String = "",
-  val countryCode: String = "+91",
-  val phoneLocal: String = "",
   val otpDestination: String = "",
   val otpMode: HoverOtpMode = HoverOtpMode.SIGNUP_EMAIL,
   val otpCode: String = "",
@@ -103,16 +100,6 @@ class HoverAuthViewModel @Inject constructor(
 
   fun updateNewPassword(value: String) {
     _uiState.update { it.copy(newPassword = value, errorMessage = null) }
-  }
-
-  fun updateCountryCode(value: String) {
-    val clean = "+" + value.filter { it.isDigit() }.take(4)
-    _uiState.update { it.copy(countryCode = if (clean == "+") "+" else clean, errorMessage = null) }
-  }
-
-  fun updatePhoneLocal(value: String) {
-    val clean = value.filter { it.isDigit() || it == '+' }.take(16)
-    _uiState.update { it.copy(phoneLocal = clean, errorMessage = null) }
   }
 
   fun updateOtpCode(value: String) {
@@ -231,11 +218,12 @@ class HoverAuthViewModel @Inject constructor(
     }
   }
 
-  fun requestPhoneOtp() {
-    val state = _uiState.value
-    val e164 = HoverAuthValidators.formatPhoneE164(state.countryCode, state.phoneLocal)
-    if (!HoverAuthValidators.isValidPhoneE164(e164)) {
-      _uiState.update { it.copy(errorMessage = "Please enter a valid mobile number (e.g. 9876543210).") }
+  fun requestEmailOtpSignIn() {
+    val email = _uiState.value.email.trim()
+    if (!HoverAuthValidators.isValidEmail(email)) {
+      _uiState.update {
+        it.copy(errorMessage = "Enter a valid Gmail or email address above first.")
+      }
       return
     }
     _uiState.update {
@@ -243,13 +231,13 @@ class HoverAuthViewModel @Inject constructor(
         isBusy = true,
         errorMessage = null,
         infoMessage = null,
-        activeProvider = "phone",
+        activeProvider = "email",
       )
     }
     viewModelScope.launch {
       repository
-        .requestPhoneOtp(e164)
-        .onSuccess { outcome -> handleFlowOutcome(outcome, provider = "phone") }
+        .requestEmailOtpSignIn(email)
+        .onSuccess { outcome -> handleFlowOutcome(outcome, provider = "email") }
         .onFailure { err ->
           _uiState.update { it.copy(isBusy = false, errorMessage = err.message) }
         }
@@ -298,7 +286,6 @@ class HoverAuthViewModel @Inject constructor(
     val cur = _uiState.value
     val needsUsername = "username" in cur.missingFields || cur.missingFields.isEmpty()
     val needsPassword = "password" in cur.missingFields
-    val needsPhone = "phone_number" in cur.missingFields
     val needsEmail = "email_address" in cur.missingFields
 
     if (needsUsername && !HoverAuthValidators.isValidUsername(cur.username)) {
@@ -313,17 +300,6 @@ class HoverAuthViewModel @Inject constructor(
       _uiState.update { it.copy(errorMessage = "Password must be at least 6 characters.") }
       return
     }
-    val phoneE164 =
-      if (needsPhone) {
-        val formatted = HoverAuthValidators.formatPhoneE164(cur.countryCode, cur.phoneLocal)
-        if (!HoverAuthValidators.isValidPhoneE164(formatted)) {
-          _uiState.update { it.copy(errorMessage = "Please enter a valid mobile number (e.g. 9876543210).") }
-          return
-        }
-        formatted
-      } else {
-        null
-      }
 
     _uiState.update { it.copy(isBusy = true, errorMessage = null) }
     viewModelScope.launch {
@@ -332,7 +308,6 @@ class HoverAuthViewModel @Inject constructor(
           desiredUsername = cur.username,
           emailOverride = cur.email,
           passwordOverride = cur.password.takeIf { needsPassword },
-          phoneE164Override = phoneE164,
         )
         .onSuccess { outcome -> handleFlowOutcome(outcome, provider = cur.activeProvider) }
         .onFailure { err ->
@@ -375,7 +350,6 @@ class HoverAuthViewModel @Inject constructor(
           buildList {
             if ("username" in outcome.missingFields) add("@username")
             if ("email_address" in outcome.missingFields) add("email")
-            if ("phone_number" in outcome.missingFields) add("mobile number")
             if ("password" in outcome.missingFields) add("password")
           }.ifEmpty { listOf("@username") }
         _uiState.update {
@@ -384,7 +358,6 @@ class HoverAuthViewModel @Inject constructor(
             activeProvider = outcome.provider,
             email = it.email.ifBlank { outcome.existingEmail },
             username = it.username.ifBlank { outcome.existingUsername },
-            phoneLocal = it.phoneLocal.ifBlank { outcome.existingPhone },
             missingFields = outcome.missingFields,
             step = HoverAuthStep.COMPLETE_PROFILE,
             infoMessage = "Complete ${missingLabels.joinToString(", ")} to finish setting up your account.",

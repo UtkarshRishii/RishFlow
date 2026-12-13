@@ -205,7 +205,7 @@ fun ProfileScreen(
           fontWeight = FontWeight.Bold,
           color = MaterialTheme.colorScheme.onBackground,
         )
-        if (displayPhone.isNotBlank()) {
+        if (displayEmail.isNotBlank() || displayPhone.isNotBlank()) {
           Icon(
             imageVector = Icons.Rounded.Verified,
             contentDescription = "Verified",
