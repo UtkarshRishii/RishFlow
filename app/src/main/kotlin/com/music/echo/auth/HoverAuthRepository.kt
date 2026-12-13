@@ -12,6 +12,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseException
 import com.google.firebase.auth.AuthResult
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
@@ -327,6 +328,7 @@ class HoverAuthRepository @Inject constructor(
     autoCredential: PhoneAuthCredential?,
     desiredUsername: String,
     emailOverride: String? = null,
+    passwordToLink: String? = null,
     providerHint: String = "phone",
   ): Result<HoverUserProfile> =
     runCatching {
@@ -346,7 +348,6 @@ class HoverAuthRepository @Inject constructor(
             val linked = existingUser.linkWithCredential(credential).awaitResult()
             linked.user ?: existingUser
           } catch (e: FirebaseAuthUserCollisionException) {
-            // If phone belongs to the same flow / already linked, try updating or surface clear message
             if (e.errorCode == "ERROR_PROVIDER_ALREADY_LINKED" || e.errorCode == "ERROR_CREDENTIAL_ALREADY_IN_USE") {
               if (!existingUser.phoneNumber.isNullOrBlank()) {
                 existingUser.updatePhoneNumber(credential).awaitResult()
@@ -362,6 +363,17 @@ class HoverAuthRepository @Inject constructor(
           val authResult = auth.signInWithCredential(credential).awaitResult()
           requireNotNull(authResult.user) { "OTP verification succeeded but user was null." }
         }
+
+      // If this OTP completed an Email + Password sign-up, link Email/Password AFTER OTP succeeds
+      // so zero half-created unverified accounts are left behind.
+      val cleanEmail = emailOverride?.trim().orEmpty()
+      val cleanPass = passwordToLink.orEmpty()
+      if (cleanEmail.isNotBlank() && cleanPass.isNotBlank() && "password" !in signedInUser.providerData.map { it.providerId }) {
+        val emailCred = EmailAuthProvider.getCredential(cleanEmail, cleanPass)
+        runCatching { signedInUser.linkWithCredential(emailCred).awaitResult() }.onFailure { err ->
+          Timber.w(err, "Linking email/password after OTP verification")
+        }
+      }
 
       // Check Firestore for existing user profile first (returning Phone user!)
       val db = firestore
@@ -512,6 +524,64 @@ class HoverAuthRepository @Inject constructor(
       profile
     }.mapErrorMessage()
 
+  suspend fun updateUsername(desiredUsername: String): Result<HoverUserProfile> =
+    runCatching {
+      val auth = requireNotNull(firebaseAuth) { "Firebase Auth is not initialized." }
+      val user = requireNotNull(auth.currentUser) { "You must be signed in first." }
+      val cleanUsername = desiredUsername.trim()
+      require(HoverAuthValidators.isValidUsername(cleanUsername)) {
+        "Username must be 3-24 characters (letters, numbers, _)."
+      }
+      val currentProfile =
+        (_sessionState.value as? HoverAuthSessionState.Authenticated)?.profile
+      val available = isUsernameAvailable(cleanUsername, currentUid = user.uid).getOrDefault(true)
+      require(available) { "Username @$cleanUsername is already taken." }
+
+      val now = System.currentTimeMillis()
+      val newLower = HoverAuthValidators.normalizeUsername(cleanUsername)
+      val db = firestore
+      if (db != null) {
+        db.collection("usernames").document(newLower)
+          .set(
+            mapOf(
+              "uid" to user.uid,
+              "username" to cleanUsername,
+              "createdAt" to (currentProfile?.createdAt ?: now),
+            ),
+          )
+          .awaitResult()
+      }
+
+      val updated =
+        HoverUserProfile(
+          uid = user.uid,
+          username = cleanUsername,
+          usernameLower = newLower,
+          displayName = cleanUsername,
+          email = currentProfile?.email.orEmpty().ifBlank { user.email.orEmpty() },
+          phoneNumber = currentProfile?.phoneNumber.orEmpty().ifBlank { user.phoneNumber.orEmpty() },
+          phoneVerified = true,
+          photoUrl = currentProfile?.photoUrl.orEmpty().ifBlank { user.photoUrl?.toString().orEmpty() },
+          authProvider = currentProfile?.authProvider ?: inferPrimaryProvider(user),
+          role = currentProfile?.role?.ifBlank { "listener" } ?: "listener",
+          createdAt = currentProfile?.createdAt ?: now,
+          updatedAt = now,
+        )
+
+      if (db != null) {
+        db.collection("users").document(user.uid).set(updated.toFirestoreMap()).awaitResult()
+      }
+      runCatching {
+        user.updateProfile(
+          UserProfileChangeRequest.Builder().setDisplayName(cleanUsername).build(),
+        ).awaitResult()
+      }
+
+      cacheProfileLocally(updated)
+      _sessionState.value = HoverAuthSessionState.Authenticated(updated)
+      updated
+    }.mapErrorMessage()
+
   suspend fun signOut() {
     runCatching { firebaseAuth?.signOut() }
     context.dataStore.edit { prefs ->
@@ -577,10 +647,20 @@ private fun <T> Result<T>.mapErrorMessage(): Result<T> =
             "ERROR_SESSION_EXPIRED" -> "The OTP code has expired. Tap Resend OTP to get a fresh code."
             "ERROR_TOO_MANY_REQUESTS" -> "Too many attempts. Please wait a moment before trying again."
             "ERROR_OPERATION_NOT_ALLOWED" ->
-              "This sign-in provider needs to be enabled in Firebase Console -> Authentication."
+              "Enable this sign-in provider (Email, Phone, Google) in Firebase Console."
+            "ERROR_APP_NOT_AUTHORIZED",
+            "ERROR_INVALID_CERT_HASH" ->
+              "App SHA-1/SHA-256 fingerprint must be added in Firebase Console (hovermusic -> com.ogrishi.hovermusic)."
             else -> throwable.localizedMessage ?: "Authentication failed (${throwable.errorCode})."
           }
-        else -> throwable.localizedMessage ?: "Something went wrong. Please try again."
+        else -> {
+          val raw = throwable.localizedMessage.orEmpty()
+          if (raw.contains("certificate hash", ignoreCase = true) || raw.contains("17028")) {
+            "App SHA-1/SHA-256 fingerprint is missing in Firebase Console (hovermusic -> com.ogrishi.hovermusic). Register the app's fingerprint and download updated google-services.json."
+          } else {
+            raw.ifBlank { "Something went wrong. Please try again." }
+          }
+        }
       }
     throw IllegalStateException(msg, throwable)
   }

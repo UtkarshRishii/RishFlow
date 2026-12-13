@@ -2,6 +2,8 @@
 package echo.music.iad1tya.ui.component
 
 import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -9,7 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
@@ -28,7 +33,7 @@ import echo.music.iad1tya.ui.component.backdrop.shadow.Shadow
  */
 @Stable
 data class GlassEffectConfig(
-  val globalEnabled: Boolean = false,
+  val globalEnabled: Boolean = true,
   val vibrancy: Float = 1f,
   /** Blur in dp applied to glass pills. Defaults follow Kyant's Apple-matched recipe. */
   val blurRadius: Float = 8f,
@@ -191,4 +196,54 @@ fun Modifier.liquidGlass(
     },
     backdropScale = resolutionScale,
   )
+}
+
+/**
+ * Lightweight, 120fps-friendly liquid glass surface for scrollable lists, cards, profile sheets,
+ * and auth panels where full nested AGSL backdrop sampling would hurt frame pacing.
+ */
+@Composable
+fun Modifier.hoverFrostedGlass(
+  shape: Shape = RoundedCornerShape(22.dp),
+  elevated: Boolean = false,
+  accentTint: Color = Color.Unspecified,
+): Modifier {
+  val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+  val baseFill =
+    if (isDark) {
+      if (elevated) Color(0xFF1A1D26).copy(alpha = 0.84f) else Color(0xFF12141B).copy(alpha = 0.78f)
+    } else {
+      if (elevated) Color.White.copy(alpha = 0.88f) else Color(0xFFF6F8FC).copy(alpha = 0.82f)
+    }
+
+  val topHighlight =
+    if (isDark) Color.White.copy(alpha = if (elevated) 0.11f else 0.06f)
+    else Color.White.copy(alpha = 0.65f)
+  val tintWash =
+    if (accentTint.isSpecified) accentTint.copy(alpha = if (isDark) 0.14f else 0.08f)
+    else Color.Transparent
+
+  val rimColors =
+    if (isDark) {
+      listOf(
+        Color.White.copy(alpha = if (elevated) 0.24f else 0.17f),
+        Color.White.copy(alpha = 0.05f),
+        Color.White.copy(alpha = 0.10f),
+      )
+    } else {
+      listOf(
+        Color.White.copy(alpha = 0.9f),
+        Color.Black.copy(alpha = 0.06f),
+        Color.Black.copy(alpha = 0.10f),
+      )
+    }
+
+  return this
+    .clip(shape)
+    .background(baseFill, shape)
+    .background(
+      Brush.verticalGradient(listOf(topHighlight, tintWash, Color.Transparent)),
+      shape,
+    )
+    .border(width = 1.dp, brush = Brush.verticalGradient(rimColors), shape = shape)
 }

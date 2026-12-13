@@ -6,16 +6,15 @@ import android.content.pm.PackageManager
 
 enum class AppIconType(val value: Int) {
   DEFAULT(0),
-  STATIC(2),
-  NEON_GLASS(18),
-  APPLE_STYLE(20),
-  DISCO(21),
-  VINYL_NOIR(22),
-  AURORA_MIST(23),
-  MINIMAL_MONO(24),
-  SUNSET_GOLD(25),
   HOVER_WAVE(26),
+  VINYL_NOIR(22),
   HOVER_HEADPHONES(27),
+  HOVER_PRISM(28),
+  HOVER_GOLD(29),
+  HOVER_AMETHYST(30),
+  HOVER_EMERALD(31),
+  HOVER_CRIMSON(32),
+  HOVER_COBALT(33),
 }
 
 object IconUtils {
@@ -25,13 +24,12 @@ object IconUtils {
       AppIconType.HOVER_WAVE to "echo.music.iad1tya.MainActivityWave",
       AppIconType.VINYL_NOIR to "echo.music.iad1tya.MainActivityVinyl",
       AppIconType.HOVER_HEADPHONES to "echo.music.iad1tya.MainActivityHeadphones",
-      AppIconType.APPLE_STYLE to "echo.music.iad1tya.MainActivityApple",
-      AppIconType.DISCO to "echo.music.iad1tya.MainActivityDisco",
-      AppIconType.NEON_GLASS to "echo.music.iad1tya.MainActivityNeonGlass",
-      AppIconType.AURORA_MIST to "echo.music.iad1tya.MainActivityAurora",
-      AppIconType.MINIMAL_MONO to "echo.music.iad1tya.MainActivityMono",
-      AppIconType.SUNSET_GOLD to "echo.music.iad1tya.MainActivitySunset",
-      AppIconType.STATIC to "echo.music.iad1tya.MainActivityStatic",
+      AppIconType.HOVER_PRISM to "echo.music.iad1tya.MainActivityPrism",
+      AppIconType.HOVER_GOLD to "echo.music.iad1tya.MainActivityGold",
+      AppIconType.HOVER_AMETHYST to "echo.music.iad1tya.MainActivityAmethyst",
+      AppIconType.HOVER_EMERALD to "echo.music.iad1tya.MainActivityEmerald",
+      AppIconType.HOVER_CRIMSON to "echo.music.iad1tya.MainActivityCrimson",
+      AppIconType.HOVER_COBALT to "echo.music.iad1tya.MainActivityCobalt",
     )
 
   fun setIcon(context: Context, iconType: AppIconType) {

@@ -2,6 +2,7 @@ package echo.music.iad1tya.ui.screens.ambient
 
 import android.app.Activity
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.media.AudioManager
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
@@ -31,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,8 +62,12 @@ import kotlin.math.abs
 
 @Composable
 @androidx.compose.material3.ExperimentalMaterial3Api
-fun AmbientModeScreen(navController: NavController) {
+fun AmbientModeScreen(
+  navController: NavController,
+  isAutoTriggered: Boolean = false,
+) {
   val context = LocalContext.current
+  val configuration = LocalConfiguration.current
   val playerConnection = LocalPlayerConnection.current ?: return
   val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
 
@@ -73,11 +80,19 @@ fun AmbientModeScreen(navController: NavController) {
   val showLyrics by rememberPreference(AmbientShowLyricsKey, true)
   val spacing by rememberPreference(AmbientSpacingKey, 32f)
 
-  DisposableEffect(Unit) {
+  LaunchedEffect(isAutoTriggered, configuration.orientation) {
+    if (isAutoTriggered && configuration.orientation == Configuration.ORIENTATION_PORTRAIT) {
+      navController.popBackStack()
+    }
+  }
+
+  DisposableEffect(isAutoTriggered) {
     val activity = context as? Activity
     val originalOrientation =
       activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-    activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    if (!isAutoTriggered) {
+      activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    }
 
     val window = activity?.window
     var windowInsetsController: WindowInsetsControllerCompat? = null

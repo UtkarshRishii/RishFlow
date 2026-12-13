@@ -149,7 +149,7 @@ fun SettingDialoge(
             Text(
               text =
                 if (isLoggedIn) accountEmail.ifEmpty { "Music, Your Way." }
-                else "Music, Your Way. • Tap to sign in",
+                else "Music, Your Way. • Manage Hover profile",
               style = MaterialTheme.typography.bodySmall,
               color = onSecondaryColor,
               maxLines = 1,

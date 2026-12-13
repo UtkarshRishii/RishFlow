@@ -64,19 +64,17 @@ class HoverAuthViewModel @Inject constructor(
       repository.sessionState.collect { session ->
         if (session is HoverAuthSessionState.NeedsCompletion) {
           _uiState.update { cur ->
-            val resolvedStep =
-              if (cur.step == HoverAuthStep.OTP_VERIFY && cur.verificationId != null) {
-                HoverAuthStep.OTP_VERIFY
-              } else {
-                HoverAuthStep.COMPLETE_PROFILE
-              }
-            cur.copy(
-              step = resolvedStep,
-              activeProvider = session.provider,
-              email = cur.email.ifBlank { session.existingEmail },
-              username = cur.username.ifBlank { session.existingUsername },
-              isBusy = false,
-            )
+            if (cur.isBusy || cur.step == HoverAuthStep.OTP_VERIFY || cur.step == HoverAuthStep.EMAIL_FLOW) {
+              cur
+            } else {
+              cur.copy(
+                step = HoverAuthStep.COMPLETE_PROFILE,
+                activeProvider = session.provider,
+                email = cur.email.ifBlank { session.existingEmail },
+                username = cur.username.ifBlank { session.existingUsername },
+                isBusy = false,
+              )
+            }
           }
         }
       }
@@ -220,7 +218,8 @@ class HoverAuthViewModel @Inject constructor(
       return
     }
 
-    // Email Sign Up validates Username + Email + Password + Mandatory Phone BEFORE creating & triggering OTP!
+    // Email Sign Up validates Username + Email + Password + Phone FIRST and triggers OTP
+    // BEFORE creating any Firebase account so no broken half-created users ever remain!
     if (!HoverAuthValidators.isValidUsername(state.username)) {
       _uiState.update { it.copy(errorMessage = "Username must be 3-24 characters (letters, numbers, _).") }
       return
@@ -231,7 +230,7 @@ class HoverAuthViewModel @Inject constructor(
     }
     val e164 = HoverAuthValidators.formatPhoneE164(state.countryCode, state.phoneLocal)
     if (!HoverAuthValidators.isValidPhoneE164(e164)) {
-      _uiState.update { it.copy(errorMessage = "Enter a valid phone number for mandatory OTP verification.") }
+      _uiState.update { it.copy(errorMessage = "Enter a valid mobile number with country code for OTP.") }
       return
     }
 
@@ -243,16 +242,7 @@ class HoverAuthViewModel @Inject constructor(
         activeProvider = "email",
       )
     }
-    viewModelScope.launch {
-      repository
-        .signUpWithEmailPassword(state.email, state.password, state.username)
-        .onSuccess {
-          sendOtpInternal(activity, e164, forceResend = false)
-        }
-        .onFailure { err ->
-          _uiState.update { it.copy(isBusy = false, errorMessage = err.message) }
-        }
-    }
+    sendOtpInternal(activity, e164, forceResend = false)
   }
 
   fun sendPasswordReset() {
@@ -329,10 +319,17 @@ class HoverAuthViewModel @Inject constructor(
         }
 
         override fun onVerificationFailed(e: FirebaseException) {
+          val raw = e.localizedMessage.orEmpty()
+          val friendly =
+            if (raw.contains("certificate hash", ignoreCase = true) || raw.contains("17028")) {
+              "Firebase requires this app's SHA-1 / SHA-256 fingerprint registered in Project Settings -> com.ogrishi.hovermusic, and Phone Auth enabled."
+            } else {
+              raw.ifBlank { "Failed to send SMS OTP. Check Firebase Phone Auth settings." }
+            }
           _uiState.update {
             it.copy(
               isBusy = false,
-              errorMessage = e.localizedMessage ?: "Failed to send SMS OTP. Check Firebase Phone Auth settings.",
+              errorMessage = friendly,
             )
           }
         }
@@ -387,6 +384,7 @@ class HoverAuthViewModel @Inject constructor(
           autoCredential = autoCredential,
           desiredUsername = cur.username,
           emailOverride = cur.email,
+          passwordToLink = if (cur.isEmailSignUpMode && cur.activeProvider == "email") cur.password else null,
           providerHint = cur.activeProvider,
         )
         .onSuccess {

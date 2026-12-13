@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -77,6 +78,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -92,6 +94,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -210,7 +213,6 @@ import echo.music.iad1tya.ui.component.shimmer.getShimmerTheme
 import echo.music.iad1tya.ui.menu.YouTubeSongMenu
 import echo.music.iad1tya.ui.player.BottomSheetPlayer
 import echo.music.iad1tya.ui.screens.Screens
-import echo.music.iad1tya.ui.screens.SettingDialoge
 import echo.music.iad1tya.ui.screens.WelcomeDialog
 import echo.music.iad1tya.ui.screens.navigationBuilder
 import echo.music.iad1tya.ui.screens.settings.DarkMode
@@ -1143,6 +1145,36 @@ class MainActivity : ComponentActivity() {
           }
         }
 
+        val currentOrientation = LocalConfiguration.current.orientation
+        val currentDestinationRoute = navBackStackEntry?.destination?.route
+        val latestPlaying by rememberUpdatedState(isEffectivelyPlaying)
+        val latestHasMedia by rememberUpdatedState(mediaMetadata != null)
+        LaunchedEffect(
+          currentOrientation,
+          isEffectivelyPlaying,
+          mediaMetadata?.id,
+          currentDestinationRoute,
+        ) {
+          if (
+            currentOrientation == Configuration.ORIENTATION_LANDSCAPE &&
+              isEffectivelyPlaying &&
+              mediaMetadata != null &&
+              currentDestinationRoute?.startsWith("ambient_mode") != true &&
+              currentDestinationRoute != "podcast_video"
+          ) {
+            delay(6000L)
+            val routeNow = navController.currentBackStackEntry?.destination?.route
+            if (
+              latestPlaying &&
+                latestHasMedia &&
+                routeNow?.startsWith("ambient_mode") != true &&
+                routeNow != "podcast_video"
+            ) {
+              navController.navigate("ambient_mode?auto=true") { launchSingleTop = true }
+            }
+          }
+        }
+
         var shouldShowTopBar by rememberSaveable { mutableStateOf(false) }
 
         LaunchedEffect(navBackStackEntry, listenTogetherInTopBar) {
@@ -1159,7 +1191,6 @@ class MainActivity : ComponentActivity() {
         val coroutineScope = rememberCoroutineScope()
         var sharedSong: SongItem? by remember { mutableStateOf(null) }
         val snackbarHostState = remember { SnackbarHostState() }
-        var showSettingDialoge by remember { mutableStateOf(false) }
 
         var showWelcomeDialog by remember { mutableStateOf(false) }
 
@@ -1235,7 +1266,7 @@ class MainActivity : ComponentActivity() {
         val baseBg = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
 
         val (liquidGlassGlobalEnabled) =
-          rememberPreference(LiquidGlassGlobalEnabledKey, defaultValue = false)
+          rememberPreference(LiquidGlassGlobalEnabledKey, defaultValue = true)
         val (liquidGlassVibrancy) = rememberPreference(LiquidGlassVibrancyKey, defaultValue = 1f)
         val (liquidGlassBlurRadius) =
           rememberPreference(LiquidGlassBlurRadiusKey, defaultValue = 8f)
@@ -1398,67 +1429,46 @@ class MainActivity : ComponentActivity() {
                           )
                         }
                       }
-                      IconButton(onClick = { showSettingDialoge = true }) {
-                        val profileRingTransition =
-                          rememberInfiniteTransition(label = "TopBarProfileRing")
-                        val profileRingAngle by
-                          profileRingTransition.animateFloat(
-                            initialValue = 0f,
-                            targetValue = 360f,
-                            animationSpec =
-                              infiniteRepeatable(
-                                animation = tween(12000, easing = LinearEasing),
-                                repeatMode = RepeatMode.Restart,
-                              ),
-                            label = "profileRingAngle",
-                          )
-                        val profileRingAlpha by
-                          profileRingTransition.animateFloat(
-                            initialValue = 0.65f,
-                            targetValue = 1f,
-                            animationSpec =
-                              infiniteRepeatable(
-                                animation = tween(2400, easing = FastOutSlowInEasing),
-                                repeatMode = RepeatMode.Reverse,
-                              ),
-                            label = "profileRingAlpha",
-                          )
+                      IconButton(onClick = { navController.navigate("settings") }) {
+                        Icon(
+                          painter = painterResource(R.drawable.settings),
+                          contentDescription = stringResource(R.string.settings),
+                        )
+                      }
+                      val authenticatedHoverProfile =
+                        (hoverAuthState as? com.music.echo.auth.HoverAuthSessionState.Authenticated)
+                          ?.profile
+                      val profilePhoto =
+                        authenticatedHoverProfile?.photoUrl?.takeIf { it.isNotBlank() }
+                          ?: accountImageUrl
+                      val profileInitial =
+                        authenticatedHoverProfile?.username?.take(1)?.uppercase()?.ifBlank { "H" }
+                          ?: "H"
+                      IconButton(onClick = { navController.navigate("profile") }) {
                         Box(
-                          modifier = Modifier.size(34.dp),
+                          modifier =
+                            Modifier.size(32.dp)
+                              .clip(CircleShape)
+                              .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                              .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
+                                shape = CircleShape,
+                              ),
                           contentAlignment = Alignment.Center,
                         ) {
-                          // Light Red Story / Wrapped Ring with slight gentle animation
-                          Box(
-                            modifier =
-                              Modifier.fillMaxSize()
-                                .rotate(profileRingAngle)
-                                .border(
-                                  width = 2.dp,
-                                  brush =
-                                    Brush.sweepGradient(
-                                      listOf(
-                                        Color(0xFFFF5252).copy(alpha = profileRingAlpha),
-                                        Color(0xFFFF7A8A).copy(alpha = profileRingAlpha * 0.85f),
-                                        Color(0xFFFF8E9E).copy(alpha = profileRingAlpha),
-                                        Color(0xFFFF6B6B).copy(alpha = profileRingAlpha * 0.9f),
-                                        Color(0xFFFF5252).copy(alpha = profileRingAlpha),
-                                      ),
-                                    ),
-                                  shape = CircleShape,
-                                ),
-                          )
-                          if (accountImageUrl != null) {
+                          if (profilePhoto != null) {
                             AsyncImage(
-                              model = accountImageUrl,
-                              contentDescription = stringResource(R.string.account),
-                              modifier = Modifier.size(24.dp).clip(CircleShape),
+                              model = profilePhoto,
+                              contentDescription = "Profile",
+                              modifier = Modifier.fillMaxSize().clip(CircleShape),
                             )
                           } else {
-                            Icon(
-                              painter = painterResource(R.drawable.settings),
-                              contentDescription = stringResource(R.string.account),
-                              modifier = Modifier.size(18.dp),
-                              tint = MaterialTheme.colorScheme.onSurface,
+                            Text(
+                              text = profileInitial,
+                              style = MaterialTheme.typography.labelLarge,
+                              fontWeight = FontWeight.Bold,
+                              color = MaterialTheme.colorScheme.onSurface,
                             )
                           }
                         }
@@ -1522,7 +1532,7 @@ class MainActivity : ComponentActivity() {
                 !showRail &&
                   currentRoute != "update" &&
                   currentRoute != "listen_together/chat" &&
-                  currentRoute != "ambient_mode" &&
+                  currentRoute?.startsWith("ambient_mode") != true &&
                   currentRoute != "music_flow" &&
                   currentRoute != "podcast_video" &&
                   currentRoute != "uptime" &&
@@ -1692,7 +1702,7 @@ class MainActivity : ComponentActivity() {
                 if (
                   currentRoute != "update" &&
                     currentRoute != "listen_together/chat" &&
-                    currentRoute != "ambient_mode" &&
+                    currentRoute?.startsWith("ambient_mode") != true &&
                     currentRoute != "music_flow" &&
                     currentRoute != "podcast_video" &&
                     currentRoute != "uptime" &&
@@ -2019,17 +2029,6 @@ class MainActivity : ComponentActivity() {
               isSuccess = ringtoneUiState.isSuccess,
               onDismiss = { ringtoneViewModel.dismissProgress() },
               onOpenSettings = { ringtoneViewModel.openRingtoneSettings(this@MainActivity) },
-            )
-          }
-
-          if (showSettingDialoge) {
-            SettingDialoge(
-              onDismissRequest = { showSettingDialoge = false },
-              onNavigate = { route ->
-                showSettingDialoge = false
-                navController.navigate(route)
-              },
-              homeViewModel = homeViewModel,
             )
           }
 

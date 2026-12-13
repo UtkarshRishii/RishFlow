@@ -173,9 +173,10 @@ android {
     }
     debug {
       // Match com.ogrishi.hovermusic in google-services.json across debug & release
+      // Use committed persistent-debug.keystore so CI & local builds share one stable SHA-1/SHA-256
       applicationIdSuffix = null
       isDebuggable = true
-      signingConfig = signingConfigs.getByName("debug")
+      signingConfig = signingConfigs.getByName("persistentDebug")
       buildConfigField("String", "ARCHITECTURE", "\"debug\"")
     }
   }

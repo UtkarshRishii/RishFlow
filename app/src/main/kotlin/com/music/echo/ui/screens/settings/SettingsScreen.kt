@@ -79,6 +79,7 @@ import echo.music.iad1tya.echomusic.updater.getUpdateAvailableState
 import echo.music.iad1tya.ui.component.IconButton
 import echo.music.iad1tya.ui.component.Material3SettingsGroup
 import echo.music.iad1tya.ui.component.Material3SettingsItem
+import echo.music.iad1tya.ui.component.hoverFrostedGlass
 import echo.music.iad1tya.ui.screens.Screens
 import echo.music.iad1tya.ui.utils.backToMain
 import echo.music.iad1tya.utils.rememberEnumPreference
@@ -452,18 +453,12 @@ fun SettingsScreen(
           modifier = Modifier.fillMaxSize(),
         )
       }
-      Column(modifier = Modifier.weight(1f)) {
-        Text(
-          text = "Settings",
-          style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
-          color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-          text = "Hover Music Control Center",
-          style = MaterialTheme.typography.labelMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
+      Text(
+        text = "Hover Music",
+        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.weight(1f),
+      )
       Surface(
         color = MaterialTheme.colorScheme.primaryContainer,
         shape = CircleShape,
@@ -478,96 +473,83 @@ fun SettingsScreen(
       }
     }
 
-    // Hover Verified Identity Card
+    // Hover Profile Card
     if (searchQuery.isEmpty()) {
-      Card(
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+      Box(
         modifier =
           Modifier.fillMaxWidth()
             .padding(bottom = 14.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .clickable { navController.navigate("settings/account") },
+            .hoverFrostedGlass(
+              shape = RoundedCornerShape(24.dp),
+              elevated = true,
+              accentTint = MaterialTheme.colorScheme.primary,
+            )
+            .clickable { navController.navigate("profile") },
       ) {
-        Box(
-          modifier =
-            Modifier.fillMaxWidth()
-              .background(
-                Brush.horizontalGradient(
-                  listOf(
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                    Color.Transparent,
-                  ),
-                ),
-              )
-              .padding(16.dp),
+        Row(
+          modifier = Modifier.fillMaxWidth().padding(16.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+          Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            modifier = Modifier.size(48.dp),
           ) {
-            Surface(
-              shape = CircleShape,
-              color = MaterialTheme.colorScheme.primaryContainer,
-              modifier = Modifier.size(48.dp),
-            ) {
-              Box(contentAlignment = Alignment.Center) {
-                Text(
-                  text = hoverUsername.take(1).ifBlank { "H" }.uppercase(),
-                  style = MaterialTheme.typography.titleLarge,
-                  fontWeight = FontWeight.ExtraBold,
-                  color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-              }
-            }
-            Column(modifier = Modifier.weight(1f)) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-              ) {
-                Text(
-                  text = if (hoverUsername.isNotBlank()) "@$hoverUsername" else "Hover Account",
-                  style = MaterialTheme.typography.titleMedium,
-                  fontWeight = FontWeight.Bold,
-                  color = MaterialTheme.colorScheme.onSurface,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-                if (hoverPhone.isNotBlank()) {
-                  Icon(
-                    imageVector = Icons.Rounded.Verified,
-                    contentDescription = "OTP Verified",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp),
-                  )
-                }
-              }
+            Box(contentAlignment = Alignment.Center) {
               Text(
-                text =
-                  listOfNotNull(
-                    hoverEmail.takeIf { it.isNotBlank() },
-                    hoverPhone.takeIf { it.isNotBlank() },
-                  ).joinToString(" • ").ifBlank { "Manage Firebase Profile & YouTube Sync" },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = hoverUsername.take(1).ifBlank { "H" }.uppercase(),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+              )
+            }
+          }
+          Column(modifier = Modifier.weight(1f)) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Text(
+                text = if (hoverUsername.isNotBlank()) "@$hoverUsername" else "Hover Profile",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
+              if (hoverPhone.isNotBlank()) {
+                Icon(
+                  imageVector = Icons.Rounded.Verified,
+                  contentDescription = "OTP Verified",
+                  tint = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.size(16.dp),
+                )
+              }
             }
-            Surface(
-              shape = CircleShape,
-              color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            ) {
-              Text(
-                text = "Manage",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-              )
-            }
+            Text(
+              text =
+                listOfNotNull(
+                  hoverEmail.takeIf { it.isNotBlank() },
+                  hoverPhone.takeIf { it.isNotBlank() },
+                ).joinToString(" • ").ifBlank { "View profile, stats & connected accounts" },
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+          Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+          ) {
+            Text(
+              text = "Profile",
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.SemiBold,
+              color = MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
           }
         }
       }
@@ -636,13 +618,16 @@ fun SettingsScreen(
       shape = CircleShape,
       colors =
         TextFieldDefaults.colors(
-          focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-          unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+          focusedContainerColor = Color.Transparent,
+          unfocusedContainerColor = Color.Transparent,
           focusedIndicatorColor = Color.Transparent,
           unfocusedIndicatorColor = Color.Transparent,
           disabledIndicatorColor = Color.Transparent,
         ),
-      modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+      modifier =
+        Modifier.fillMaxWidth()
+          .padding(bottom = 12.dp)
+          .hoverFrostedGlass(shape = CircleShape),
     )
 
     if (searchQuery.isEmpty()) {
@@ -780,11 +765,9 @@ fun SettingsScreen(
 
     // Hover Music Brand Footer Card
     Spacer(modifier = Modifier.height(24.dp))
-    Card(
-      shape = RoundedCornerShape(22.dp),
-      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-      elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-      modifier = Modifier.fillMaxWidth(),
+    Box(
+      modifier =
+        Modifier.fillMaxWidth().hoverFrostedGlass(shape = RoundedCornerShape(22.dp)),
     ) {
       Row(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -860,11 +843,11 @@ private fun StudioBentoTile(
   previewRes: Int? = null,
   onClick: () -> Unit,
 ) {
-  Card(
-    shape = RoundedCornerShape(22.dp),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    modifier = modifier.clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick),
+  Box(
+    modifier =
+      modifier
+        .hoverFrostedGlass(shape = RoundedCornerShape(22.dp))
+        .clickable(onClick = onClick),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(14.dp),

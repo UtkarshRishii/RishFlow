@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,17 +45,13 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Phone
-import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -72,9 +69,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -95,30 +95,42 @@ import com.music.echo.auth.HoverAuthUiState
 import com.music.echo.auth.HoverAuthValidators
 import com.music.echo.auth.HoverAuthViewModel
 import echo.music.iad1tya.R
+import echo.music.iad1tya.ui.component.hoverFrostedGlass
 
-private val HoverCyan = Color(0xFF00E5FF)
-private val HoverTeal = Color(0xFF14B8A6)
-private val HoverIndigo = Color(0xFF6366F1)
-private val HoverCanvasBg = Color(0xFF07090F)
-private val HoverCardBg = Color(0xFF111521)
-private val HoverFieldBg = Color(0xFF171C2B)
+private val ObsidianBase = Color(0xFF09090B)
+private val ObsidianElevated = Color(0xFF14151A)
+private val IvoryPrimary = Color(0xFFF4F4F6)
+private val MutedSlate = Color(0xFF9CA3AF)
+private val SubtleHairline = Color(0x26FFFFFF)
+private val SuccessMint = Color(0xFF34D399)
+private val ErrorRose = Color(0xFFFCA5A5)
+
+private val CountryPresets =
+  listOf(
+    "+91" to "IN +91",
+    "+1" to "US +1",
+    "+44" to "UK +44",
+    "+61" to "AU +61",
+    "+971" to "AE +971",
+  )
 
 @Composable
 fun HoverAuthScreen(
   viewModel: HoverAuthViewModel = hiltViewModel(),
 ) {
-  val uiState by viewModel.uiState.collectAsState()
-  val sessionState by viewModel.sessionState.collectAsState()
   val context = LocalContext.current
   val activity = context as? Activity
+  val uiState by viewModel.uiState.collectAsState()
+  val sessionState by viewModel.sessionState.collectAsState()
 
-  BackHandler(enabled = uiState.step != HoverAuthStep.LANDING && uiState.step != HoverAuthStep.COMPLETE_PROFILE) {
+  BackHandler(enabled = uiState.step != HoverAuthStep.LANDING) {
     when (uiState.step) {
       HoverAuthStep.OTP_VERIFY ->
         viewModel.goToStep(
-          if (uiState.activeProvider == "phone") HoverAuthStep.PHONE_FLOW
-          else HoverAuthStep.COMPLETE_PROFILE,
+          if (uiState.activeProvider == "email" && uiState.isEmailSignUpMode) HoverAuthStep.EMAIL_FLOW
+          else HoverAuthStep.PHONE_FLOW,
         )
+      HoverAuthStep.COMPLETE_PROFILE -> viewModel.signOutAndReset()
       else -> viewModel.goToStep(HoverAuthStep.LANDING)
     }
   }
@@ -126,23 +138,28 @@ fun HoverAuthScreen(
   Box(
     modifier =
       Modifier.fillMaxSize()
-        .background(HoverCanvasBg)
+        .background(ObsidianBase)
         .drawBehind {
-          drawRect(
+          // Architectural dark studio ambient lighting — subtle warm/indigo diffusion, zero neon slop
+          drawCircle(
             brush =
               Brush.radialGradient(
-                colors = listOf(HoverCyan.copy(alpha = 0.22f), Color.Transparent),
+                colors = listOf(Color(0xFF27272E).copy(alpha = 0.55f), Color.Transparent),
                 center = Offset(size.width * 0.5f, size.height * 0.14f),
-                radius = size.width * 0.95f,
+                radius = size.maxDimension * 0.62f,
               ),
+            radius = size.maxDimension * 0.62f,
+            center = Offset(size.width * 0.5f, size.height * 0.14f),
           )
-          drawRect(
+          drawCircle(
             brush =
               Brush.radialGradient(
-                colors = listOf(HoverIndigo.copy(alpha = 0.18f), Color.Transparent),
-                center = Offset(size.width * 0.85f, size.height * 0.78f),
-                radius = size.width * 0.85f,
+                colors = listOf(Color(0xFF1C2333).copy(alpha = 0.35f), Color.Transparent),
+                center = Offset(size.width * 0.85f, size.height * 0.85f),
+                radius = size.maxDimension * 0.55f,
               ),
+            radius = size.maxDimension * 0.55f,
+            center = Offset(size.width * 0.85f, size.height * 0.85f),
           )
         }
         .statusBarsPadding()
@@ -155,21 +172,21 @@ fun HoverAuthScreen(
         (fadeIn() + slideInHorizontally { it / 14 }) togetherWith
           (fadeOut() + slideOutHorizontally { -it / 14 })
       },
-      label = "hoverAuthStep",
+      label = "HoverAuthTransition",
     ) { step ->
       when (step) {
-        HoverAuthStep.LANDING ->
-          HoverAuthLandingContent(
-            isBusy = uiState.isBusy,
-            errorMessage = uiState.errorMessage,
-            onSignUpEmail = { viewModel.goToStep(HoverAuthStep.EMAIL_FLOW, isEmailSignUp = true) },
-            onContinuePhone = { viewModel.goToStep(HoverAuthStep.PHONE_FLOW) },
-            onContinueGoogle = { activity?.let { viewModel.continueWithGoogle(it) } },
-            onLoginEmail = { viewModel.goToStep(HoverAuthStep.EMAIL_FLOW, isEmailSignUp = false) },
+        HoverAuthStep.LANDING -> {
+          HoverAuthLanding(
+            uiState = uiState,
+            onSignUpClick = { viewModel.goToStep(HoverAuthStep.EMAIL_FLOW, isEmailSignUp = true) },
+            onPhoneClick = { viewModel.goToStep(HoverAuthStep.PHONE_FLOW) },
+            onGoogleClick = { activity?.let { viewModel.continueWithGoogle(it) } },
+            onLoginClick = { viewModel.goToStep(HoverAuthStep.EMAIL_FLOW, isEmailSignUp = false) },
           )
+        }
 
-        HoverAuthStep.EMAIL_FLOW ->
-          HoverEmailAuthContent(
+        HoverAuthStep.EMAIL_FLOW -> {
+          HoverAuthEmailStep(
             uiState = uiState,
             onBack = { viewModel.goToStep(HoverAuthStep.LANDING) },
             onToggleMode = { signUp ->
@@ -183,44 +200,48 @@ fun HoverAuthScreen(
             onForgotPassword = viewModel::sendPasswordReset,
             onSubmit = { activity?.let { viewModel.submitEmailFlow(it) } },
           )
+        }
 
-        HoverAuthStep.PHONE_FLOW ->
-          HoverPhoneEntryContent(
+        HoverAuthStep.PHONE_FLOW -> {
+          HoverAuthPhoneStep(
             uiState = uiState,
             onBack = { viewModel.goToStep(HoverAuthStep.LANDING) },
             onCountryCodeChange = viewModel::updateCountryCode,
             onPhoneChange = viewModel::updatePhoneLocal,
-            onUsernameChange = viewModel::updateUsername,
             onSendOtp = { activity?.let { viewModel.requestPhoneOtp(it) } },
           )
+        }
 
-        HoverAuthStep.OTP_VERIFY ->
-          HoverOtpVerificationContent(
+        HoverAuthStep.OTP_VERIFY -> {
+          HoverAuthOtpStep(
             uiState = uiState,
             onBack = {
-              val needsComp = sessionState is HoverAuthSessionState.NeedsCompletion
               viewModel.goToStep(
-                if (needsComp && uiState.activeProvider != "phone") HoverAuthStep.COMPLETE_PROFILE
-                else HoverAuthStep.PHONE_FLOW,
+                if (uiState.activeProvider == "email" && uiState.isEmailSignUpMode) {
+                  HoverAuthStep.EMAIL_FLOW
+                } else {
+                  HoverAuthStep.PHONE_FLOW
+                },
               )
             },
             onOtpChange = viewModel::updateOtpCode,
-            onVerify = viewModel::verifyOtp,
-            onResend = { activity?.let { viewModel.requestPhoneOtp(it, forceResend = true) } },
+            onVerifyOtp = viewModel::verifyOtp,
+            onResendOtp = { activity?.let { viewModel.requestPhoneOtp(it, forceResend = true) } },
           )
+        }
 
         HoverAuthStep.COMPLETE_PROFILE -> {
-          val needs = sessionState as? HoverAuthSessionState.NeedsCompletion
-          HoverCompleteProfileContent(
+          val pendingSession = sessionState as? HoverAuthSessionState.NeedsCompletion
+          HoverAuthCompleteProfileStep(
             uiState = uiState,
-            phoneAlreadyVerified = needs?.phoneVerified == true,
-            existingEmail = needs?.existingEmail.orEmpty(),
+            phoneVerifiedAlready = pendingSession?.phoneVerified ?: false,
             onUsernameChange = viewModel::updateUsername,
+            onEmailChange = viewModel::updateEmail,
             onCountryCodeChange = viewModel::updateCountryCode,
             onPhoneChange = viewModel::updatePhoneLocal,
             onSendOtp = { activity?.let { viewModel.requestPhoneOtp(it) } },
-            onFinishUsernameOnly = viewModel::finishUsernameSetup,
-            onSwitchAccount = viewModel::signOutAndReset,
+            onFinishSetup = viewModel::finishUsernameSetup,
+            onSignOut = viewModel::signOutAndReset,
           )
         }
       }
@@ -229,13 +250,12 @@ fun HoverAuthScreen(
 }
 
 @Composable
-private fun HoverAuthLandingContent(
-  isBusy: Boolean,
-  errorMessage: String?,
-  onSignUpEmail: () -> Unit,
-  onContinuePhone: () -> Unit,
-  onContinueGoogle: () -> Unit,
-  onLoginEmail: () -> Unit,
+private fun HoverAuthLanding(
+  uiState: HoverAuthUiState,
+  onSignUpClick: () -> Unit,
+  onPhoneClick: () -> Unit,
+  onGoogleClick: () -> Unit,
+  onLoginClick: () -> Unit,
 ) {
   Column(
     modifier =
@@ -245,191 +265,173 @@ private fun HoverAuthLandingContent(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.SpaceBetween,
   ) {
-    Spacer(modifier = Modifier.height(16.dp))
+    Spacer(modifier = Modifier.height(28.dp))
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    // Hero Identity Block
+    Column(
+      horizontalAlignment = Alignment.CenterHorizontally,
+      modifier = Modifier.fillMaxWidth(),
+    ) {
       Surface(
-        shape = RoundedCornerShape(30.dp),
+        shape = RoundedCornerShape(26.dp),
         color = Color.Black,
-        border = BorderStroke(1.5.dp, HoverCyan.copy(alpha = 0.45f)),
-        shadowElevation = 16.dp,
-        modifier = Modifier.size(104.dp),
+        border = BorderStroke(1.dp, SubtleHairline),
+        shadowElevation = 18.dp,
+        modifier = Modifier.size(92.dp),
       ) {
         Image(
           painter = painterResource(R.drawable.hover_primary_logo),
-          contentDescription = "Hover Music Logo",
+          contentDescription = "Hover Music",
           contentScale = ContentScale.Crop,
           modifier = Modifier.fillMaxSize(),
         )
       }
 
-      Spacer(modifier = Modifier.height(22.dp))
-
-      Surface(
-        color = HoverCyan.copy(alpha = 0.12f),
-        shape = CircleShape,
-        border = BorderStroke(1.dp, HoverCyan.copy(alpha = 0.3f)),
-      ) {
-        Text(
-          text = "HOVER MUSIC",
-          style =
-            MaterialTheme.typography.labelSmall.copy(
-              fontWeight = FontWeight.ExtraBold,
-              letterSpacing = 2.sp,
-            ),
-          color = HoverCyan,
-          modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-        )
-      }
-
-      Spacer(modifier = Modifier.height(18.dp))
+      Spacer(modifier = Modifier.height(26.dp))
 
       Text(
-        text = "Millions of songs.\nMusic, Your Way.",
-        style =
-          MaterialTheme.typography.headlineLarge.copy(
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 32.sp,
-            lineHeight = 38.sp,
-          ),
-        color = Color.White,
+        text = "Hover Music",
+        fontSize = 34.sp,
+        lineHeight = 40.sp,
+        letterSpacing = (-0.8).sp,
+        fontWeight = FontWeight.Bold,
+        color = IvoryPrimary,
         textAlign = TextAlign.Center,
       )
 
-      Spacer(modifier = Modifier.height(10.dp))
+      Spacer(modifier = Modifier.height(8.dp))
 
       Text(
-        text = "Sign in to sync your Hover profile, curated mixes, and lossless listening across sessions.",
-        style = MaterialTheme.typography.bodyMedium,
-        color = Color(0xFF9AA4BD),
+        text = "Music, Your Way.",
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Medium,
+        color = MutedSlate,
         textAlign = TextAlign.Center,
-        modifier = Modifier.padding(horizontal = 8.dp),
       )
     }
 
-    Column(
-      modifier = Modifier.fillMaxWidth(),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-      AuthStatusBanner(errorMessage = errorMessage, infoMessage = null)
+    Spacer(modifier = Modifier.height(36.dp))
 
-      // Primary Spotify-style CTA Pill
+    // Liquid Glass Action Deck
+    Column(
+      modifier =
+        Modifier.fillMaxWidth()
+          .hoverFrostedGlass(shape = RoundedCornerShape(28.dp), elevated = true)
+          .padding(horizontal = 20.dp, vertical = 22.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      AuthFeedbackBanner(error = uiState.errorMessage, info = uiState.infoMessage)
+
       Button(
-        onClick = onSignUpEmail,
-        enabled = !isBusy,
+        onClick = onSignUpClick,
+        enabled = !uiState.isBusy,
         shape = CircleShape,
         colors =
           ButtonDefaults.buttonColors(
-            containerColor = HoverCyan,
-            contentColor = Color(0xFF041016),
-          ),
-        modifier = Modifier.fillMaxWidth().height(54.dp),
-        contentPadding = PaddingValues(horizontal = 20.dp),
-      ) {
-        Text(
-          text = "Sign up free",
-          style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.ExtraBold,
-        )
-      }
-
-      // Phone + OTP Pill
-      OutlinedButton(
-        onClick = onContinuePhone,
-        enabled = !isBusy,
-        shape = CircleShape,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
-        colors =
-          ButtonDefaults.outlinedButtonColors(
-            containerColor = HoverCardBg,
-            contentColor = Color.White,
+            containerColor = IvoryPrimary,
+            contentColor = Color(0xFF0A0A0D),
           ),
         modifier = Modifier.fillMaxWidth().height(54.dp),
       ) {
-        Icon(
-          imageVector = Icons.Rounded.Phone,
-          contentDescription = null,
-          tint = HoverCyan,
-          modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(
-          text = "Continue with phone number",
-          style = MaterialTheme.typography.titleSmall,
-          fontWeight = FontWeight.Bold,
-        )
-      }
-
-      // Continue with Google Pill
-      OutlinedButton(
-        onClick = onContinueGoogle,
-        enabled = !isBusy,
-        shape = CircleShape,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
-        colors =
-          ButtonDefaults.outlinedButtonColors(
-            containerColor = HoverCardBg,
-            contentColor = Color.White,
-          ),
-        modifier = Modifier.fillMaxWidth().height(54.dp),
-      ) {
-        if (isBusy) {
+        if (uiState.isBusy) {
           CircularProgressIndicator(
             modifier = Modifier.size(20.dp),
             strokeWidth = 2.dp,
-            color = HoverCyan,
+            color = Color(0xFF0A0A0D),
           )
         } else {
-          Surface(
-            color = Color.White,
-            shape = CircleShape,
-            modifier = Modifier.size(22.dp),
-          ) {
-            Box(contentAlignment = Alignment.Center) {
-              Text(
-                text = "G",
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 13.sp,
-                color = Color(0xFF0A0D14),
-              )
-            }
-          }
-          Spacer(Modifier.width(10.dp))
           Text(
-            text = "Continue with Google",
-            style = MaterialTheme.typography.titleSmall,
+            text = "Create account",
+            fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
           )
         }
       }
 
-      Spacer(modifier = Modifier.height(4.dp))
-
-      TextButton(
-        onClick = onLoginEmail,
-        enabled = !isBusy,
+      OutlinedButton(
+        onClick = onPhoneClick,
+        enabled = !uiState.isBusy,
+        shape = CircleShape,
+        border = BorderStroke(1.dp, SubtleHairline),
+        colors =
+          ButtonDefaults.outlinedButtonColors(
+            containerColor = Color.White.copy(alpha = 0.05f),
+            contentColor = IvoryPrimary,
+          ),
+        modifier = Modifier.fillMaxWidth().height(52.dp),
       ) {
+        Icon(
+          imageVector = Icons.Rounded.Phone,
+          contentDescription = null,
+          modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(10.dp))
         Text(
-          text = "Log in with Email",
-          style = MaterialTheme.typography.titleSmall,
-          fontWeight = FontWeight.Bold,
-          color = Color.White,
+          text = "Continue with phone number",
+          fontSize = 14.sp,
+          fontWeight = FontWeight.SemiBold,
         )
       }
 
-      Text(
-        text = "Secured by Firebase • OTP Verification Mandatory",
-        style = MaterialTheme.typography.labelSmall,
-        color = Color(0xFF6B748B),
-        modifier = Modifier.padding(bottom = 6.dp),
-      )
+      OutlinedButton(
+        onClick = onGoogleClick,
+        enabled = !uiState.isBusy,
+        shape = CircleShape,
+        border = BorderStroke(1.dp, SubtleHairline),
+        colors =
+          ButtonDefaults.outlinedButtonColors(
+            containerColor = Color.White.copy(alpha = 0.05f),
+            contentColor = IvoryPrimary,
+          ),
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+      ) {
+        GoogleMark(modifier = Modifier.size(18.dp))
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+          text = "Continue with Google",
+          fontSize = 14.sp,
+          fontWeight = FontWeight.SemiBold,
+        )
+      }
+
+      Spacer(modifier = Modifier.height(4.dp))
+
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+      ) {
+        Text(
+          text = "Already have a profile?",
+          fontSize = 13.sp,
+          color = MutedSlate,
+        )
+        TextButton(
+          onClick = onLoginClick,
+          enabled = !uiState.isBusy,
+          contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+        ) {
+          Text(
+            text = "Sign in",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = IvoryPrimary,
+          )
+        }
+      }
     }
+
+    Text(
+      text = "Hover Music by OG RISHI",
+      fontSize = 12.sp,
+      color = MutedSlate.copy(alpha = 0.7f),
+      modifier = Modifier.padding(top = 18.dp),
+    )
   }
 }
 
 @Composable
-private fun HoverEmailAuthContent(
+private fun HoverAuthEmailStep(
   uiState: HoverAuthUiState,
   onBack: () -> Unit,
   onToggleMode: (Boolean) -> Unit,
@@ -448,645 +450,600 @@ private fun HoverEmailAuthContent(
     modifier =
       Modifier.fillMaxSize()
         .verticalScroll(rememberScrollState())
-        .padding(horizontal = 22.dp, vertical = 16.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
+        .padding(horizontal = 22.dp, vertical = 12.dp),
   ) {
-    AuthTopHeader(
-      title = if (uiState.isEmailSignUpMode) "Create your Hover account" else "Welcome back to Hover",
-      subtitle =
-        if (uiState.isEmailSignUpMode) "Pick a @username, email, password & verify via SMS OTP."
-        else "Sign in with your registered email and password.",
+    AuthTopNavBar(
+      title = if (uiState.isEmailSignUpMode) "Create account" else "Sign in",
       onBack = onBack,
     )
 
-    // Segmented Tab Toggle
-    Surface(
-      color = HoverCardBg,
-      shape = CircleShape,
-      border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
-      modifier = Modifier.fillMaxWidth(),
+    Spacer(modifier = Modifier.height(10.dp))
+
+    // Mode Segmented Switcher
+    Row(
+      modifier =
+        Modifier.fillMaxWidth()
+          .hoverFrostedGlass(shape = CircleShape)
+          .padding(4.dp),
     ) {
-      Row(modifier = Modifier.padding(4.dp)) {
-        listOf(true to "Sign Up", false to "Log In").forEach { (isSignUp, label) ->
-          val selected = uiState.isEmailSignUpMode == isSignUp
-          Surface(
-            color = if (selected) HoverCyan else Color.Transparent,
-            shape = CircleShape,
-            modifier =
-              Modifier.weight(1f)
-                .clip(CircleShape)
-                .clickable { onToggleMode(isSignUp) },
-          ) {
-            Text(
-              text = label,
-              textAlign = TextAlign.Center,
-              fontWeight = FontWeight.Bold,
-              color = if (selected) Color(0xFF041016) else Color(0xFFA7B0C6),
-              modifier = Modifier.padding(vertical = 11.dp),
-            )
-          }
-        }
-      }
+      ModeSegmentPill(
+        label = "Sign up",
+        selected = uiState.isEmailSignUpMode,
+        onClick = { onToggleMode(true) },
+        modifier = Modifier.weight(1f),
+      )
+      ModeSegmentPill(
+        label = "Sign in",
+        selected = !uiState.isEmailSignUpMode,
+        onClick = { onToggleMode(false) },
+        modifier = Modifier.weight(1f),
+      )
     }
 
-    AuthStatusBanner(errorMessage = uiState.errorMessage, infoMessage = uiState.infoMessage)
+    Spacer(modifier = Modifier.height(18.dp))
 
-    Surface(
-      color = HoverCardBg,
-      shape = RoundedCornerShape(24.dp),
-      border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
-      modifier = Modifier.fillMaxWidth(),
+    Column(
+      modifier =
+        Modifier.fillMaxWidth()
+          .hoverFrostedGlass(shape = RoundedCornerShape(26.dp), elevated = true)
+          .padding(18.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Column(
-        modifier = Modifier.padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-      ) {
-        AnimatedVisibility(visible = uiState.isEmailSignUpMode) {
-          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            HoverAuthField(
-              value = uiState.username,
-              onValueChange = onUsernameChange,
-              label = "Username",
-              placeholder = "ogrishi",
-              leadingIcon = { Icon(Icons.Rounded.AlternateEmail, null, tint = HoverCyan) },
-              trailingIcon = {
-                when {
-                  uiState.isUsernameChecking ->
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = HoverCyan)
-                  uiState.usernameIsAvailable == true ->
-                    Icon(Icons.Rounded.CheckCircle, null, tint = Color(0xFF22C55E))
-                }
-              },
-              keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-            )
-            uiState.usernameStatusText?.let { status ->
-              Text(
-                text = status,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (uiState.usernameIsAvailable == true) Color(0xFF4ADE80) else Color(0xFFF87171),
-                modifier = Modifier.padding(start = 4.dp),
-              )
-            }
-          }
-        }
-
-        HoverAuthField(
-          value = uiState.email,
-          onValueChange = onEmailChange,
-          label = "Email address",
-          placeholder = "you@example.com",
-          leadingIcon = { Icon(Icons.Rounded.Email, null, tint = HoverCyan) },
-          keyboardOptions =
-            KeyboardOptions(
-              keyboardType = KeyboardType.Email,
-              imeAction = ImeAction.Next,
-            ),
-        )
-
-        HoverAuthField(
-          value = uiState.password,
-          onValueChange = onPasswordChange,
-          label = "Password",
-          placeholder = if (uiState.isEmailSignUpMode) "At least 6 characters" else "Your password",
-          leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = HoverCyan) },
-          trailingIcon = {
-            IconButton(onClick = { passwordVisible = !passwordVisible }) {
-              Icon(
-                imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                contentDescription = null,
-                tint = Color(0xFF9AA4BD),
-              )
-            }
+      Text(
+        text =
+          if (uiState.isEmailSignUpMode) {
+            "Claim your Hover handle and verify your phone number."
+          } else {
+            "Enter your email and password to open your library."
           },
-          visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-          keyboardOptions =
-            KeyboardOptions(
-              keyboardType = KeyboardType.Password,
-              imeAction = if (uiState.isEmailSignUpMode) ImeAction.Next else ImeAction.Done,
-            ),
-          keyboardActions =
-            KeyboardActions(
-              onDone = {
-                focusManager.clearFocus()
-                onSubmit()
-              },
-            ),
+        fontSize = 13.sp,
+        lineHeight = 19.sp,
+        color = MutedSlate,
+      )
+
+      AuthFeedbackBanner(error = uiState.errorMessage, info = uiState.infoMessage)
+
+      if (uiState.isEmailSignUpMode) {
+        HoverGlassTextField(
+          value = uiState.username,
+          onValueChange = onUsernameChange,
+          label = "Username",
+          placeholder = "e.g. rishi_og",
+          leadingIcon = { Icon(Icons.Rounded.AlternateEmail, contentDescription = null) },
+          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
         )
+        UsernameAvailabilityRow(uiState)
+      }
 
-        AnimatedVisibility(visible = !uiState.isEmailSignUpMode) {
-          Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-            TextButton(onClick = onForgotPassword, enabled = !uiState.isBusy) {
-              Text("Forgot password?", color = HoverCyan, fontWeight = FontWeight.SemiBold)
-            }
+      HoverGlassTextField(
+        value = uiState.email,
+        onValueChange = onEmailChange,
+        label = "Email address",
+        placeholder = "you@domain.com",
+        leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null) },
+        keyboardOptions =
+          KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+      )
+
+      HoverGlassTextField(
+        value = uiState.password,
+        onValueChange = onPasswordChange,
+        label = "Password",
+        placeholder = if (uiState.isEmailSignUpMode) "At least 6 characters" else "Your password",
+        leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
+        trailingIcon = {
+          IconButton(onClick = { passwordVisible = !passwordVisible }) {
+            Icon(
+              imageVector =
+                if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+              contentDescription = null,
+              tint = MutedSlate,
+            )
           }
-        }
+        },
+        visualTransformation =
+          if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions =
+          KeyboardOptions(
+            keyboardType = KeyboardType.Password,
+            imeAction = if (uiState.isEmailSignUpMode) ImeAction.Next else ImeAction.Done,
+          ),
+        keyboardActions =
+          KeyboardActions(
+            onDone = {
+              focusManager.clearFocus()
+              if (!uiState.isEmailSignUpMode) onSubmit()
+            },
+          ),
+      )
 
-        AnimatedVisibility(visible = uiState.isEmailSignUpMode) {
-          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      if (!uiState.isEmailSignUpMode) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+          TextButton(onClick = onForgotPassword, enabled = !uiState.isBusy) {
             Text(
-              text = "Mobile Number (Mandatory OTP Verification)",
-              style = MaterialTheme.typography.labelMedium,
-              color = Color(0xFFD2DAF0),
-              fontWeight = FontWeight.SemiBold,
-            )
-            CountryCodeQuickPills(
-              selectedCode = uiState.countryCode,
-              onSelect = onCountryCodeChange,
-            )
-            PhoneInputRow(
-              countryCode = uiState.countryCode,
-              phoneLocal = uiState.phoneLocal,
-              onCountryCodeChange = onCountryCodeChange,
-              onPhoneChange = onPhoneChange,
-              onDone = {
-                focusManager.clearFocus()
-                onSubmit()
-              },
+              text = "Forgot password?",
+              color = IvoryPrimary,
+              fontWeight = FontWeight.Medium,
+              fontSize = 13.sp,
             )
           }
         }
-      }
-    }
-
-    Button(
-      onClick = onSubmit,
-      enabled = !uiState.isBusy,
-      shape = CircleShape,
-      colors = ButtonDefaults.buttonColors(containerColor = HoverCyan, contentColor = Color(0xFF041016)),
-      modifier = Modifier.fillMaxWidth().height(54.dp),
-    ) {
-      if (uiState.isBusy) {
-        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp, color = Color(0xFF041016))
       } else {
-        Text(
-          text = if (uiState.isEmailSignUpMode) "Continue & Send OTP" else "Log In",
-          style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.ExtraBold,
-        )
-      }
-    }
-  }
-}
-
-@Composable
-private fun HoverPhoneEntryContent(
-  uiState: HoverAuthUiState,
-  onBack: () -> Unit,
-  onCountryCodeChange: (String) -> Unit,
-  onPhoneChange: (String) -> Unit,
-  onUsernameChange: (String) -> Unit,
-  onSendOtp: () -> Unit,
-) {
-  val focusManager = LocalFocusManager.current
-
-  Column(
-    modifier =
-      Modifier.fillMaxSize()
-        .verticalScroll(rememberScrollState())
-        .padding(horizontal = 22.dp, vertical = 16.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
-  ) {
-    AuthTopHeader(
-      title = "Enter your phone number",
-      subtitle = "We'll send a 6-digit verification code via SMS to confirm your identity.",
-      onBack = onBack,
-    )
-
-    AuthStatusBanner(errorMessage = uiState.errorMessage, infoMessage = uiState.infoMessage)
-
-    Surface(
-      color = HoverCardBg,
-      shape = RoundedCornerShape(24.dp),
-      border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
-      modifier = Modifier.fillMaxWidth(),
-    ) {
-      Column(
-        modifier = Modifier.padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-      ) {
-        CountryCodeQuickPills(
-          selectedCode = uiState.countryCode,
-          onSelect = onCountryCodeChange,
-        )
-
-        PhoneInputRow(
+        PhoneNumberInputGroup(
           countryCode = uiState.countryCode,
           phoneLocal = uiState.phoneLocal,
           onCountryCodeChange = onCountryCodeChange,
           onPhoneChange = onPhoneChange,
-          onDone = {
-            focusManager.clearFocus()
-            onSendOtp()
-          },
         )
+      }
 
-        HoverAuthField(
-          value = uiState.username,
-          onValueChange = onUsernameChange,
-          label = "Username (for new accounts)",
-          placeholder = "e.g. hover_listener",
-          leadingIcon = { Icon(Icons.Rounded.AlternateEmail, null, tint = HoverCyan) },
-          trailingIcon = {
-            if (uiState.usernameIsAvailable == true) {
-              Icon(Icons.Rounded.CheckCircle, null, tint = Color(0xFF22C55E))
-            }
-          },
-          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        )
-        uiState.usernameStatusText?.let { status ->
+      Spacer(modifier = Modifier.height(4.dp))
+
+      Button(
+        onClick = onSubmit,
+        enabled = !uiState.isBusy,
+        shape = CircleShape,
+        colors =
+          ButtonDefaults.buttonColors(
+            containerColor = IvoryPrimary,
+            contentColor = Color(0xFF0A0A0D),
+          ),
+        modifier = Modifier.fillMaxWidth().height(54.dp),
+      ) {
+        if (uiState.isBusy) {
+          CircularProgressIndicator(
+            modifier = Modifier.size(20.dp),
+            strokeWidth = 2.dp,
+            color = Color(0xFF0A0A0D),
+          )
+        } else {
           Text(
-            text = status,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (uiState.usernameIsAvailable == true) Color(0xFF4ADE80) else Color(0xFFF87171),
+            text = if (uiState.isEmailSignUpMode) "Send OTP & Continue" else "Sign in",
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp,
           )
         }
-      }
-    }
-
-    Button(
-      onClick = onSendOtp,
-      enabled = !uiState.isBusy,
-      shape = CircleShape,
-      colors = ButtonDefaults.buttonColors(containerColor = HoverCyan, contentColor = Color(0xFF041016)),
-      modifier = Modifier.fillMaxWidth().height(54.dp),
-    ) {
-      if (uiState.isBusy) {
-        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp, color = Color(0xFF041016))
-      } else {
-        Text("Send 6-Digit OTP", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
       }
     }
   }
 }
 
 @Composable
-private fun HoverOtpVerificationContent(
+private fun HoverAuthPhoneStep(
   uiState: HoverAuthUiState,
   onBack: () -> Unit,
-  onOtpChange: (String) -> Unit,
-  onVerify: () -> Unit,
-  onResend: () -> Unit,
-) {
-  Column(
-    modifier =
-      Modifier.fillMaxSize()
-        .verticalScroll(rememberScrollState())
-        .padding(horizontal = 22.dp, vertical = 16.dp),
-    verticalArrangement = Arrangement.spacedBy(18.dp),
-  ) {
-    AuthTopHeader(
-      title = "Verify 6-digit OTP",
-      subtitle = "Enter the SMS code sent to ${uiState.formattedPhoneE164.ifBlank { "your phone" }}.",
-      onBack = onBack,
-    )
-
-    AuthStatusBanner(errorMessage = uiState.errorMessage, infoMessage = uiState.infoMessage)
-
-    Surface(
-      color = HoverCardBg,
-      shape = RoundedCornerShape(24.dp),
-      border = BorderStroke(1.dp, HoverCyan.copy(alpha = 0.25f)),
-      modifier = Modifier.fillMaxWidth(),
-    ) {
-      Column(
-        modifier = Modifier.padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-      ) {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          Icon(Icons.Rounded.Security, null, tint = HoverCyan, modifier = Modifier.size(18.dp))
-          Text(
-            text = "Mandatory Two-Factor Security",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = HoverCyan,
-          )
-        }
-
-        // Single clean BasicTextField driving 6 individual digit boxes so keyboard + SMS paste never glitches
-        BasicTextField(
-          value = uiState.otpCode,
-          onValueChange = onOtpChange,
-          keyboardOptions =
-            KeyboardOptions(
-              keyboardType = KeyboardType.NumberPassword,
-              imeAction = ImeAction.Done,
-            ),
-          keyboardActions = KeyboardActions(onDone = { onVerify() }),
-          cursorBrush = SolidColor(HoverCyan),
-          decorationBox = {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            ) {
-              repeat(6) { idx ->
-                val char = uiState.otpCode.getOrNull(idx)?.toString().orEmpty()
-                val isFocused = uiState.otpCode.length == idx
-                Box(
-                  modifier =
-                    Modifier.weight(1f)
-                      .height(58.dp)
-                      .clip(RoundedCornerShape(14.dp))
-                      .background(HoverFieldBg)
-                      .border(
-                        width = if (isFocused || char.isNotEmpty()) 1.5.dp else 1.dp,
-                        color =
-                          when {
-                            isFocused -> HoverCyan
-                            char.isNotEmpty() -> HoverTeal.copy(alpha = 0.7f)
-                            else -> Color.White.copy(alpha = 0.14f)
-                          },
-                        shape = RoundedCornerShape(14.dp),
-                      ),
-                  contentAlignment = Alignment.Center,
-                ) {
-                  Text(
-                    text = char,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                  )
-                }
-              }
-            }
-          },
-          modifier = Modifier.fillMaxWidth(),
-        )
-
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(
-            text =
-              if (uiState.resendSecondsLeft > 0) "Resend in ${uiState.resendSecondsLeft}s"
-              else "Didn't receive the SMS?",
-            style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFF9AA4BD),
-          )
-          TextButton(
-            onClick = onResend,
-            enabled = !uiState.isBusy && uiState.resendSecondsLeft == 0,
-          ) {
-            Text(
-              text = "Resend OTP",
-              fontWeight = FontWeight.Bold,
-              color = if (uiState.resendSecondsLeft == 0) HoverCyan else Color(0xFF6B748B),
-            )
-          }
-        }
-      }
-    }
-
-    Button(
-      onClick = onVerify,
-      enabled = !uiState.isBusy && HoverAuthValidators.isValidOtp(uiState.otpCode),
-      shape = CircleShape,
-      colors = ButtonDefaults.buttonColors(containerColor = HoverCyan, contentColor = Color(0xFF041016)),
-      modifier = Modifier.fillMaxWidth().height(54.dp),
-    ) {
-      if (uiState.isBusy) {
-        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp, color = Color(0xFF041016))
-      } else {
-        Text("Verify & Enter Hover", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-      }
-    }
-  }
-}
-
-@Composable
-private fun HoverCompleteProfileContent(
-  uiState: HoverAuthUiState,
-  phoneAlreadyVerified: Boolean,
-  existingEmail: String,
-  onUsernameChange: (String) -> Unit,
   onCountryCodeChange: (String) -> Unit,
   onPhoneChange: (String) -> Unit,
   onSendOtp: () -> Unit,
-  onFinishUsernameOnly: () -> Unit,
-  onSwitchAccount: () -> Unit,
 ) {
-  val focusManager = LocalFocusManager.current
-
   Column(
     modifier =
       Modifier.fillMaxSize()
         .verticalScroll(rememberScrollState())
-        .padding(horizontal = 22.dp, vertical = 16.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
+        .padding(horizontal = 22.dp, vertical = 12.dp),
   ) {
-    AuthTopHeader(
-      title = if (phoneAlreadyVerified) "Choose your @username" else "Finish securing your account",
-      subtitle =
-        if (phoneAlreadyVerified) "One quick step — pick your unique Hover handle to start listening."
-        else "Pick your unique @username and verify your mobile number via SMS OTP.",
-      onBack = onSwitchAccount,
-    )
+    AuthTopNavBar(title = "Phone verification", onBack = onBack)
 
-    if (existingEmail.isNotBlank()) {
-      Surface(
-        color = HoverCyan.copy(alpha = 0.1f),
+    Spacer(modifier = Modifier.height(14.dp))
+
+    Column(
+      modifier =
+        Modifier.fillMaxWidth()
+          .hoverFrostedGlass(shape = RoundedCornerShape(26.dp), elevated = true)
+          .padding(18.dp),
+      verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+      Text(
+        text = "We will send a 6-digit one-time SMS passcode to verify your device.",
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        color = MutedSlate,
+      )
+
+      AuthFeedbackBanner(error = uiState.errorMessage, info = uiState.infoMessage)
+
+      PhoneNumberInputGroup(
+        countryCode = uiState.countryCode,
+        phoneLocal = uiState.phoneLocal,
+        onCountryCodeChange = onCountryCodeChange,
+        onPhoneChange = onPhoneChange,
+      )
+
+      Spacer(modifier = Modifier.height(2.dp))
+
+      Button(
+        onClick = onSendOtp,
+        enabled = !uiState.isBusy,
         shape = CircleShape,
-        border = BorderStroke(1.dp, HoverCyan.copy(alpha = 0.25f)),
+        colors =
+          ButtonDefaults.buttonColors(
+            containerColor = IvoryPrimary,
+            contentColor = Color(0xFF0A0A0D),
+          ),
+        modifier = Modifier.fillMaxWidth().height(54.dp),
       ) {
-        Text(
-          text = "Signed in as $existingEmail",
-          style = MaterialTheme.typography.labelMedium,
-          color = HoverCyan,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-        )
-      }
-    }
-
-    AuthStatusBanner(errorMessage = uiState.errorMessage, infoMessage = uiState.infoMessage)
-
-    Surface(
-      color = HoverCardBg,
-      shape = RoundedCornerShape(24.dp),
-      border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
-      modifier = Modifier.fillMaxWidth(),
-    ) {
-      Column(
-        modifier = Modifier.padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-      ) {
-        HoverAuthField(
-          value = uiState.username,
-          onValueChange = onUsernameChange,
-          label = "Username",
-          placeholder = "choose_your_handle",
-          leadingIcon = { Icon(Icons.Rounded.AlternateEmail, null, tint = HoverCyan) },
-          trailingIcon = {
-            when {
-              uiState.isUsernameChecking ->
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = HoverCyan)
-              uiState.usernameIsAvailable == true ->
-                Icon(Icons.Rounded.CheckCircle, null, tint = Color(0xFF22C55E))
-            }
-          },
-        )
-        uiState.usernameStatusText?.let { status ->
+        if (uiState.isBusy) {
+          CircularProgressIndicator(
+            modifier = Modifier.size(20.dp),
+            strokeWidth = 2.dp,
+            color = Color(0xFF0A0A0D),
+          )
+        } else {
           Text(
-            text = status,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (uiState.usernameIsAvailable == true) Color(0xFF4ADE80) else Color(0xFFF87171),
+            text = "Send 6-digit code",
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp,
           )
         }
-
-        if (!phoneAlreadyVerified) {
-          CountryCodeQuickPills(
-            selectedCode = uiState.countryCode,
-            onSelect = onCountryCodeChange,
-          )
-          PhoneInputRow(
-            countryCode = uiState.countryCode,
-            phoneLocal = uiState.phoneLocal,
-            onCountryCodeChange = onCountryCodeChange,
-            onPhoneChange = onPhoneChange,
-            onDone = {
-              focusManager.clearFocus()
-              onSendOtp()
-            },
-          )
-        }
-      }
-    }
-
-    Button(
-      onClick = if (phoneAlreadyVerified) onFinishUsernameOnly else onSendOtp,
-      enabled = !uiState.isBusy,
-      shape = CircleShape,
-      colors = ButtonDefaults.buttonColors(containerColor = HoverCyan, contentColor = Color(0xFF041016)),
-      modifier = Modifier.fillMaxWidth().height(54.dp),
-    ) {
-      if (uiState.isBusy) {
-        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp, color = Color(0xFF041016))
-      } else {
-        Text(
-          text = if (phoneAlreadyVerified) "Enter Hover Music" else "Send Verification OTP",
-          style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.ExtraBold,
-        )
-      }
-    }
-
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-      TextButton(onClick = onSwitchAccount) {
-        Text("Use a different account", color = Color(0xFF9AA4BD))
       }
     }
   }
 }
 
 @Composable
-private fun AuthTopHeader(
+private fun HoverAuthOtpStep(
+  uiState: HoverAuthUiState,
+  onBack: () -> Unit,
+  onOtpChange: (String) -> Unit,
+  onVerifyOtp: () -> Unit,
+  onResendOtp: () -> Unit,
+) {
+  Column(
+    modifier =
+      Modifier.fillMaxSize()
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = 22.dp, vertical = 12.dp),
+  ) {
+    AuthTopNavBar(title = "Verify code", onBack = onBack)
+
+    Spacer(modifier = Modifier.height(14.dp))
+
+    Column(
+      modifier =
+        Modifier.fillMaxWidth()
+          .hoverFrostedGlass(shape = RoundedCornerShape(26.dp), elevated = true)
+          .padding(20.dp),
+      verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+      Text(
+        text = "Enter the 6-digit code sent to ${uiState.formattedPhoneE164}",
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        color = IvoryPrimary,
+        fontWeight = FontWeight.Medium,
+      )
+
+      AuthFeedbackBanner(error = uiState.errorMessage, info = uiState.infoMessage)
+
+      SixDigitOtpBoxes(
+        code = uiState.otpCode,
+        onCodeChange = onOtpChange,
+      )
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text =
+            if (uiState.resendSecondsLeft > 0) "Resend in ${uiState.resendSecondsLeft}s"
+            else "Didn't receive the SMS?",
+          fontSize = 13.sp,
+          color = MutedSlate,
+        )
+        TextButton(
+          onClick = onResendOtp,
+          enabled = uiState.resendSecondsLeft == 0 && !uiState.isBusy,
+        ) {
+          Text(
+            text = "Resend code",
+            color =
+              if (uiState.resendSecondsLeft == 0) IvoryPrimary else MutedSlate.copy(alpha = 0.5f),
+            fontWeight = FontWeight.Bold,
+          )
+        }
+      }
+
+      Button(
+        onClick = onVerifyOtp,
+        enabled = !uiState.isBusy && HoverAuthValidators.isValidOtp(uiState.otpCode),
+        shape = CircleShape,
+        colors =
+          ButtonDefaults.buttonColors(
+            containerColor = IvoryPrimary,
+            contentColor = Color(0xFF0A0A0D),
+          ),
+        modifier = Modifier.fillMaxWidth().height(54.dp),
+      ) {
+        if (uiState.isBusy) {
+          CircularProgressIndicator(
+            modifier = Modifier.size(20.dp),
+            strokeWidth = 2.dp,
+            color = Color(0xFF0A0A0D),
+          )
+        } else {
+          Text("Verify & Continue", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun HoverAuthCompleteProfileStep(
+  uiState: HoverAuthUiState,
+  phoneVerifiedAlready: Boolean,
+  onUsernameChange: (String) -> Unit,
+  onEmailChange: (String) -> Unit,
+  onCountryCodeChange: (String) -> Unit,
+  onPhoneChange: (String) -> Unit,
+  onSendOtp: () -> Unit,
+  onFinishSetup: () -> Unit,
+  onSignOut: () -> Unit,
+) {
+  Column(
+    modifier =
+      Modifier.fillMaxSize()
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = 22.dp, vertical = 12.dp),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Text(
+        text = "Finish your profile",
+        fontSize = 24.sp,
+        fontWeight = FontWeight.Bold,
+        color = IvoryPrimary,
+      )
+      TextButton(onClick = onSignOut) {
+        Text("Switch account", color = MutedSlate, fontSize = 13.sp)
+      }
+    }
+
+    Spacer(modifier = Modifier.height(14.dp))
+
+    Column(
+      modifier =
+        Modifier.fillMaxWidth()
+          .hoverFrostedGlass(shape = RoundedCornerShape(26.dp), elevated = true)
+          .padding(18.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Text(
+        text =
+          if (phoneVerifiedAlready) {
+            "Choose a unique @username for your Hover profile."
+          } else {
+            "Choose your @username and confirm a phone number via OTP."
+          },
+        fontSize = 13.sp,
+        lineHeight = 19.sp,
+        color = MutedSlate,
+      )
+
+      AuthFeedbackBanner(error = uiState.errorMessage, info = uiState.infoMessage)
+
+      HoverGlassTextField(
+        value = uiState.username,
+        onValueChange = onUsernameChange,
+        label = "Username",
+        placeholder = "e.g. rishi_og",
+        leadingIcon = { Icon(Icons.Rounded.AlternateEmail, contentDescription = null) },
+      )
+      UsernameAvailabilityRow(uiState)
+
+      HoverGlassTextField(
+        value = uiState.email,
+        onValueChange = onEmailChange,
+        label = "Email (optional)",
+        placeholder = "you@domain.com",
+        leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+      )
+
+      if (!phoneVerifiedAlready) {
+        PhoneNumberInputGroup(
+          countryCode = uiState.countryCode,
+          phoneLocal = uiState.phoneLocal,
+          onCountryCodeChange = onCountryCodeChange,
+          onPhoneChange = onPhoneChange,
+        )
+      }
+
+      Spacer(modifier = Modifier.height(4.dp))
+
+      Button(
+        onClick = { if (phoneVerifiedAlready) onFinishSetup() else onSendOtp() },
+        enabled = !uiState.isBusy,
+        shape = CircleShape,
+        colors =
+          ButtonDefaults.buttonColors(
+            containerColor = IvoryPrimary,
+            contentColor = Color(0xFF0A0A0D),
+          ),
+        modifier = Modifier.fillMaxWidth().height(54.dp),
+      ) {
+        if (uiState.isBusy) {
+          CircularProgressIndicator(
+            modifier = Modifier.size(20.dp),
+            strokeWidth = 2.dp,
+            color = Color(0xFF0A0A0D),
+          )
+        } else {
+          Text(
+            text = if (phoneVerifiedAlready) "Enter Hover Music" else "Verify phone via OTP",
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp,
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun AuthTopNavBar(
   title: String,
-  subtitle: String,
   onBack: () -> Unit,
 ) {
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    IconButton(
+  Row(
+    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Surface(
       onClick = onBack,
-      modifier =
-        Modifier.size(40.dp)
-          .clip(CircleShape)
-          .background(HoverCardBg),
+      shape = CircleShape,
+      color = Color.White.copy(alpha = 0.08f),
+      border = BorderStroke(1.dp, SubtleHairline),
+      modifier = Modifier.size(40.dp),
     ) {
-      Icon(
-        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-        contentDescription = "Back",
-        tint = Color.White,
-      )
+      Box(contentAlignment = Alignment.Center) {
+        Icon(
+          imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+          contentDescription = "Back",
+          tint = IvoryPrimary,
+          modifier = Modifier.size(20.dp),
+        )
+      }
     }
+    Spacer(modifier = Modifier.width(14.dp))
     Text(
       text = title,
-      style = MaterialTheme.typography.headlineSmall,
-      fontWeight = FontWeight.ExtraBold,
-      color = Color.White,
-    )
-    Text(
-      text = subtitle,
-      style = MaterialTheme.typography.bodyMedium,
-      color = Color(0xFF9AA4BD),
+      fontSize = 22.sp,
+      fontWeight = FontWeight.Bold,
+      color = IvoryPrimary,
     )
   }
 }
 
 @Composable
-private fun CountryCodeQuickPills(
-  selectedCode: String,
-  onSelect: (String) -> Unit,
+private fun ModeSegmentPill(
+  label: String,
+  selected: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
 ) {
-  val presets = remember { listOf("+91" to "IN +91", "+1" to "US +1", "+44" to "UK +44", "+971" to "UAE +971") }
-  Row(
-    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  Surface(
+    onClick = onClick,
+    shape = CircleShape,
+    color = if (selected) IvoryPrimary else Color.Transparent,
+    modifier = modifier.height(40.dp),
   ) {
-    presets.forEach { (code, label) ->
-      val selected = selectedCode == code
-      FilterChip(
-        selected = selected,
-        onClick = { onSelect(code) },
-        shape = CircleShape,
-        label = { Text(label, fontWeight = FontWeight.SemiBold) },
-        colors =
-          FilterChipDefaults.filterChipColors(
-            selectedContainerColor = HoverCyan.copy(alpha = 0.2f),
-            selectedLabelColor = HoverCyan,
-            containerColor = HoverFieldBg,
-            labelColor = Color(0xFFA7B0C6),
-          ),
+    Box(contentAlignment = Alignment.Center) {
+      Text(
+        text = label,
+        fontSize = 14.sp,
+        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+        color = if (selected) Color(0xFF0A0A0D) else MutedSlate,
       )
     }
   }
 }
 
 @Composable
-private fun PhoneInputRow(
+private fun AuthFeedbackBanner(
+  error: String?,
+  info: String?,
+) {
+  AnimatedVisibility(visible = !error.isNullOrBlank() || !info.isNullOrBlank()) {
+    val isError = !error.isNullOrBlank()
+    val containerColor =
+      if (isError) Color(0xFF3F1519).copy(alpha = 0.85f)
+      else Color(0xFF132F25).copy(alpha = 0.85f)
+    val borderColor =
+      if (isError) ErrorRose.copy(alpha = 0.45f)
+      else SuccessMint.copy(alpha = 0.45f)
+    Surface(
+      shape = RoundedCornerShape(14.dp),
+      color = containerColor,
+      border = BorderStroke(1.dp, borderColor),
+      modifier = Modifier.fillMaxWidth(),
+    ) {
+      Text(
+        text = error ?: info.orEmpty(),
+        color = if (isError) Color(0xFFFEE2E2) else Color(0xFFD1FAE5),
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+      )
+    }
+  }
+}
+
+@Composable
+private fun PhoneNumberInputGroup(
   countryCode: String,
   phoneLocal: String,
   onCountryCodeChange: (String) -> Unit,
   onPhoneChange: (String) -> Unit,
-  onDone: () -> Unit,
 ) {
-  Row(
-    modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(10.dp),
-  ) {
-    HoverAuthField(
-      value = countryCode,
-      onValueChange = onCountryCodeChange,
-      label = "Code",
-      placeholder = "+91",
-      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
-      modifier = Modifier.width(88.dp),
-    )
-    HoverAuthField(
-      value = phoneLocal,
-      onValueChange = onPhoneChange,
-      label = "Phone number",
-      placeholder = "9876543210",
-      leadingIcon = { Icon(Icons.Rounded.Phone, null, tint = HoverCyan) },
-      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
-      keyboardActions = KeyboardActions(onDone = { onDone() }),
-      modifier = Modifier.weight(1f),
-    )
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+      modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      CountryPresets.forEach { (code, label) ->
+        val selected = countryCode == code
+        Surface(
+          onClick = { onCountryCodeChange(code) },
+          shape = CircleShape,
+          color = if (selected) IvoryPrimary else Color.White.copy(alpha = 0.06f),
+          border =
+            BorderStroke(
+              1.dp,
+              if (selected) IvoryPrimary else SubtleHairline,
+            ),
+        ) {
+          Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) Color(0xFF0A0A0D) else IvoryPrimary,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+          )
+        }
+      }
+    }
+
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      HoverGlassTextField(
+        value = countryCode,
+        onValueChange = onCountryCodeChange,
+        label = "Code",
+        placeholder = "+91",
+        keyboardOptions =
+          KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
+        modifier = Modifier.width(88.dp),
+      )
+      HoverGlassTextField(
+        value = phoneLocal,
+        onValueChange = onPhoneChange,
+        label = "Mobile number",
+        placeholder = "9876543210",
+        leadingIcon = { Icon(Icons.Rounded.Phone, contentDescription = null) },
+        keyboardOptions =
+          KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
+        modifier = Modifier.weight(1f),
+      )
+    }
   }
 }
 
 @Composable
-private fun HoverAuthField(
+private fun HoverGlassTextField(
   value: String,
   onValueChange: (String) -> Unit,
   label: String,
   placeholder: String,
-  modifier: Modifier = Modifier.fillMaxWidth(),
+  modifier: Modifier = Modifier,
   leadingIcon: (@Composable () -> Unit)? = null,
   trailingIcon: (@Composable () -> Unit)? = null,
   visualTransformation: VisualTransformation = VisualTransformation.None,
@@ -1096,63 +1053,161 @@ private fun HoverAuthField(
   OutlinedTextField(
     value = value,
     onValueChange = onValueChange,
-    label = { Text(label) },
-    placeholder = { Text(placeholder, color = Color(0xFF6B748B)) },
+    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    placeholder = { Text(placeholder, color = MutedSlate.copy(alpha = 0.5f)) },
     leadingIcon = leadingIcon,
     trailingIcon = trailingIcon,
+    singleLine = true,
     visualTransformation = visualTransformation,
     keyboardOptions = keyboardOptions,
     keyboardActions = keyboardActions,
-    singleLine = true,
     shape = RoundedCornerShape(16.dp),
     colors =
       OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = HoverCyan,
-        unfocusedBorderColor = Color.White.copy(alpha = 0.14f),
-        focusedContainerColor = HoverFieldBg,
-        unfocusedContainerColor = HoverFieldBg,
-        focusedTextColor = Color.White,
-        unfocusedTextColor = Color.White,
-        focusedLabelColor = HoverCyan,
-        unfocusedLabelColor = Color(0xFF9AA4BD),
-        cursorColor = HoverCyan,
+        focusedBorderColor = IvoryPrimary.copy(alpha = 0.85f),
+        unfocusedBorderColor = SubtleHairline,
+        focusedContainerColor = ObsidianElevated.copy(alpha = 0.7f),
+        unfocusedContainerColor = ObsidianElevated.copy(alpha = 0.55f),
+        focusedTextColor = IvoryPrimary,
+        unfocusedTextColor = IvoryPrimary,
+        focusedLabelColor = IvoryPrimary,
+        unfocusedLabelColor = MutedSlate,
+        focusedLeadingIconColor = IvoryPrimary,
+        unfocusedLeadingIconColor = MutedSlate,
+        cursorColor = IvoryPrimary,
       ),
-    modifier = modifier,
+    modifier = modifier.fillMaxWidth(),
   )
 }
 
 @Composable
-private fun AuthStatusBanner(
-  errorMessage: String?,
-  infoMessage: String?,
+private fun UsernameAvailabilityRow(uiState: HoverAuthUiState) {
+  if (uiState.isUsernameChecking) {
+    Text("Checking availability...", fontSize = 12.sp, color = MutedSlate)
+  } else if (!uiState.usernameStatusText.isNullOrBlank()) {
+    val available = uiState.usernameIsAvailable == true
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+      if (available) {
+        Icon(
+          imageVector = Icons.Rounded.CheckCircle,
+          contentDescription = null,
+          tint = SuccessMint,
+          modifier = Modifier.size(14.dp),
+        )
+      }
+      Text(
+        text = uiState.usernameStatusText,
+        fontSize = 12.sp,
+        color = if (available) SuccessMint else ErrorRose,
+      )
+    }
+  }
+}
+
+@Composable
+private fun SixDigitOtpBoxes(
+  code: String,
+  onCodeChange: (String) -> Unit,
 ) {
-  if (!errorMessage.isNullOrBlank()) {
-    Surface(
-      color = Color(0xFF2D1218),
-      shape = RoundedCornerShape(14.dp),
-      border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.5f)),
-      modifier = Modifier.fillMaxWidth(),
-    ) {
-      Text(
-        text = errorMessage,
-        style = MaterialTheme.typography.bodySmall,
-        color = Color(0xFFFCA5A5),
-        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-      )
-    }
-  } else if (!infoMessage.isNullOrBlank()) {
-    Surface(
-      color = Color(0xFF0C232B),
-      shape = RoundedCornerShape(14.dp),
-      border = BorderStroke(1.dp, HoverCyan.copy(alpha = 0.4f)),
-      modifier = Modifier.fillMaxWidth(),
-    ) {
-      Text(
-        text = infoMessage,
-        style = MaterialTheme.typography.bodySmall,
-        color = Color(0xFFBAE6FD),
-        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-      )
-    }
+  BasicTextField(
+    value = code,
+    onValueChange = onCodeChange,
+    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+    cursorBrush = SolidColor(IvoryPrimary),
+    decorationBox = {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        repeat(6) { index ->
+          val ch = code.getOrNull(index)?.toString() ?: ""
+          val focused = code.length == index
+          Box(
+            modifier =
+              Modifier.weight(1f)
+                .height(56.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(
+                  if (focused) Color.White.copy(alpha = 0.12f)
+                  else ObsidianElevated.copy(alpha = 0.85f),
+                )
+                .border(
+                  width = if (focused) 1.5.dp else 1.dp,
+                  color =
+                    if (focused) IvoryPrimary
+                    else if (ch.isNotEmpty()) Color.White.copy(alpha = 0.4f)
+                    else SubtleHairline,
+                  shape = RoundedCornerShape(14.dp),
+                ),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(
+              text = ch,
+              fontSize = 22.sp,
+              fontWeight = FontWeight.Bold,
+              color = IvoryPrimary,
+            )
+          }
+        }
+      }
+    },
+    modifier = Modifier.fillMaxWidth(),
+  )
+}
+
+@Composable
+private fun GoogleMark(modifier: Modifier = Modifier) {
+  Canvas(modifier = modifier) {
+    val strokeWidth = size.minDimension * 0.22f
+    val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+    val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
+    val style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+
+    drawArc(
+      color = Color(0xFFEA4335),
+      startAngle = -140f,
+      sweepAngle = 95f,
+      useCenter = false,
+      topLeft = topLeft,
+      size = arcSize,
+      style = style,
+    )
+    drawArc(
+      color = Color(0xFFFBBC05),
+      startAngle = 140f,
+      sweepAngle = 80f,
+      useCenter = false,
+      topLeft = topLeft,
+      size = arcSize,
+      style = style,
+    )
+    drawArc(
+      color = Color(0xFF34A853),
+      startAngle = 45f,
+      sweepAngle = 95f,
+      useCenter = false,
+      topLeft = topLeft,
+      size = arcSize,
+      style = style,
+    )
+    drawArc(
+      color = Color(0xFF4285F4),
+      startAngle = -5f,
+      sweepAngle = 55f,
+      useCenter = false,
+      topLeft = topLeft,
+      size = arcSize,
+      style = style,
+    )
+    drawLine(
+      color = Color(0xFF4285F4),
+      start = Offset(size.width * 0.52f, size.height * 0.5f),
+      end = Offset(size.width * 0.94f, size.height * 0.5f),
+      strokeWidth = strokeWidth,
+      cap = StrokeCap.Round,
+    )
   }
 }

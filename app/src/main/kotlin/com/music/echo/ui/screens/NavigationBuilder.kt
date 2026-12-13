@@ -112,7 +112,23 @@ fun NavGraphBuilder.navigationBuilder(
 
   composable("history") { HistoryScreen(navController) }
 
-  composable("ambient_mode") { AmbientModeScreen(navController) }
+  composable("profile") { ProfileScreen(navController, scrollBehavior) }
+
+  composable(
+    route = "ambient_mode?auto={auto}",
+    arguments =
+      listOf(
+        navArgument("auto") {
+          type = NavType.BoolType
+          defaultValue = false
+        },
+      ),
+  ) { backStackEntry ->
+    AmbientModeScreen(
+      navController = navController,
+      isAutoTriggered = backStackEntry.arguments?.getBoolean("auto") == true,
+    )
+  }
 
   composable("music_flow") { MusicFlowScreen(navController) }
 

@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
@@ -81,16 +82,15 @@ fun Material3SettingsGroup(
             else -> RoundedCornerShape(4.dp)
           }
 
-        Card(
-          modifier = Modifier.fillMaxWidth(),
-          shape = shape,
-          colors =
-            CardDefaults.cardColors(
-              containerColor =
-                if (item.isHighlighted) MaterialTheme.colorScheme.surfaceVariant
-                else MaterialTheme.colorScheme.surfaceContainerHigh,
-            ),
-          elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        Box(
+          modifier =
+            Modifier.fillMaxWidth()
+              .hoverFrostedGlass(
+                shape = shape,
+                elevated = item.isHighlighted,
+                accentTint =
+                  if (item.isHighlighted) MaterialTheme.colorScheme.primary else Color.Unspecified,
+              ),
         ) {
           Material3SettingsItemRow(item = item, compact = compact, scrollState = scrollState)
         }
