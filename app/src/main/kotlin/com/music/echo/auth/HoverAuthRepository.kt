@@ -17,7 +17,6 @@ import com.clerk.api.signin.resetPassword
 import com.clerk.api.signin.sendEmailCode
 import com.clerk.api.signin.sendMfaEmailCode
 import com.clerk.api.signin.sendMfaPhoneCode
-import com.clerk.api.signin.sendPhoneCode
 import com.clerk.api.signup.SignUp
 import com.clerk.api.signup.attemptVerification
 import com.clerk.api.signup.sendEmailCode
@@ -619,8 +618,8 @@ private fun <T> ClerkResult<T, ClerkErrorResponse>.requireSuccess(fallbackMessag
     is ClerkResult.Success -> value
     is ClerkResult.Failure -> {
       val msg =
-        error?.firstMessage
-          ?: shortErrorMessageOrNull
+        error?.firstMessage()
+          ?: shortErrorMessageOrNull()
           ?: errorMessage.takeIf { it.isNotBlank() }
           ?: throwable?.localizedMessage
           ?: fallbackMessage
