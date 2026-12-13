@@ -135,7 +135,7 @@ class HoverAuthRepository @Inject constructor(
 
   private suspend fun evaluateUser(user: User): HoverAuthSessionState {
     val email = user.primaryEmailAddress?.emailAddress
-      ?: user.emailAddresses.firstOrNull()?.emailAddress
+      ?: user.emailAddresses?.firstOrNull()?.emailAddress
       ?: ""
     val phone = user.primaryPhoneNumber?.phoneNumber
       ?: user.phoneNumbers.firstOrNull()?.phoneNumber
@@ -145,7 +145,7 @@ class HoverAuthRepository @Inject constructor(
         user.phoneNumbers.any { it.verification?.status == Verification.Status.VERIFIED }
     val emailVerified =
       user.primaryEmailAddress?.verification?.status == Verification.Status.VERIFIED ||
-        user.emailAddresses.any { it.verification?.status == Verification.Status.VERIFIED }
+        user.emailAddresses?.any { it.verification?.status == Verification.Status.VERIFIED } == true
 
     val provider = inferProvider(user)
     val rawUsername = user.username.orEmpty().trim()
@@ -612,7 +612,7 @@ class HoverAuthRepository @Inject constructor(
   }
 
   private fun inferProvider(user: User): String {
-    val googleAccount = user.externalAccounts.any { it.provider.contains("google", ignoreCase = true) }
+    val googleAccount = user.externalAccounts?.any { it.provider.contains("google", ignoreCase = true) } == true
     return when {
       googleAccount -> "google"
       user.primaryPhoneNumber != null && user.primaryEmailAddress == null -> "phone"
@@ -621,7 +621,7 @@ class HoverAuthRepository @Inject constructor(
   }
 }
 
-private fun <T> ClerkResult<T, ClerkErrorResponse>.requireSuccess(fallbackMessage: String): T =
+private fun <T : Any> ClerkResult<T, ClerkErrorResponse>.requireSuccess(fallbackMessage: String): T =
   when (this) {
     is ClerkResult.Success -> value
     is ClerkResult.Failure -> {
