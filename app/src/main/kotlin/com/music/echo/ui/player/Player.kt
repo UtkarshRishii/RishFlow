@@ -350,14 +350,14 @@ fun BottomSheetPlayer(
   val playerBackgroundPref by
     rememberEnumPreference(
       key = PlayerBackgroundStyleKey,
-      defaultValue = PlayerBackgroundStyle.GRADIENT,
+      defaultValue = PlayerBackgroundStyle.APPLE_MUSIC,
     )
   val playerBackground = playerBackgroundPref
   val playerButtonsStyle by
     rememberEnumPreference(key = PlayerButtonsStyleKey, defaultValue = PlayerButtonsStyle.DEFAULT)
 
   val isSystemInDarkTheme = isSystemInDarkTheme()
-  val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
+  val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.ON)
   val useDarkTheme =
     remember(darkTheme, isSystemInDarkTheme) {
       if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON

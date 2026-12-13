@@ -387,9 +387,22 @@ class HoverAuthViewModel @Inject constructor(
           passwordToLink = if (cur.isEmailSignUpMode && cur.activeProvider == "email") cur.password else null,
           providerHint = cur.activeProvider,
         )
-        .onSuccess {
+        .onSuccess { session ->
           countdownJob?.cancel()
-          _uiState.update { it.copy(isBusy = false) }
+          when (session) {
+            is HoverAuthSessionState.NeedsCompletion -> {
+              _uiState.update {
+                it.copy(
+                  isBusy = false,
+                  step = HoverAuthStep.COMPLETE_PROFILE,
+                  activeProvider = session.provider,
+                  email = it.email.ifBlank { session.existingEmail },
+                  infoMessage = "Phone verified! Pick a unique @username to enter Hover Music.",
+                )
+              }
+            }
+            else -> _uiState.update { it.copy(isBusy = false) }
+          }
         }
         .onFailure { err ->
           _uiState.update { it.copy(isBusy = false, errorMessage = err.message) }

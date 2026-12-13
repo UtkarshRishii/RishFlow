@@ -187,19 +187,19 @@ fun MiniPlayer(
 ) {
   val useNewMiniPlayerDesign by rememberPreference(UseNewMiniPlayerDesignKey, true)
 
-  val (useFloatingNavBar) = rememberPreference(UseFloatingNavBarKey, defaultValue = false)
+  val (useFloatingNavBar) = rememberPreference(UseFloatingNavBarKey, defaultValue = true)
   val progressState = remember { ProgressState(positionState, durationState) }
 
   if (useFloatingNavBar) {
     val miniPlayerBackground by
       rememberEnumPreference(
         MiniPlayerBackgroundStyleKey,
-        defaultValue = PlayerBackgroundStyle.DEFAULT,
+        defaultValue = PlayerBackgroundStyle.LIQUID_GLASS,
       )
     val pureBlackMini by rememberPreference(PureBlackMiniPlayerKey, defaultValue = false)
 
     val isSystemInDarkTheme = androidx.compose.foundation.isSystemInDarkTheme()
-    val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
+    val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.ON)
     val useDarkTheme =
       remember(darkTheme, isSystemInDarkTheme) {
         if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
@@ -291,7 +291,7 @@ private fun NewMiniPlayer(
 
   val pureBlackMini by rememberPreference(PureBlackMiniPlayerKey, defaultValue = false)
   val isSystemInDarkTheme = isSystemInDarkTheme()
-  val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
+  val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.ON)
   val useDarkTheme =
     remember(darkTheme, isSystemInDarkTheme) {
       if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
@@ -300,7 +300,7 @@ private fun NewMiniPlayer(
   val miniPlayerBackground by
     rememberEnumPreference(
       MiniPlayerBackgroundStyleKey,
-      defaultValue = PlayerBackgroundStyle.DEFAULT,
+      defaultValue = PlayerBackgroundStyle.LIQUID_GLASS,
     )
 
   val pureBlackGlobalPref by
@@ -704,7 +704,7 @@ private fun LegacyMiniPlayer(progressState: ProgressState, modifier: Modifier = 
   val playerConnection = LocalPlayerConnection.current ?: return
   val pureBlackMini by rememberPreference(PureBlackMiniPlayerKey, defaultValue = false)
   val isSystemInDarkTheme = isSystemInDarkTheme()
-  val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
+  val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.ON)
   val useDarkTheme =
     remember(darkTheme, isSystemInDarkTheme) {
       if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
@@ -713,7 +713,7 @@ private fun LegacyMiniPlayer(progressState: ProgressState, modifier: Modifier = 
   val miniPlayerBackground by
     rememberEnumPreference(
       MiniPlayerBackgroundStyleKey,
-      defaultValue = PlayerBackgroundStyle.DEFAULT,
+      defaultValue = PlayerBackgroundStyle.LIQUID_GLASS,
     )
 
   val pureBlackGlobalPref by

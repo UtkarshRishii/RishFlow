@@ -698,7 +698,7 @@ class MainActivity : ComponentActivity() {
       }
     }
 
-    val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
+    val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.ON)
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val useDarkTheme =
       remember(darkTheme, isSystemInDarkTheme) {
@@ -957,7 +957,7 @@ class MainActivity : ComponentActivity() {
             label = "navBarHeight",
           )
 
-        val (useFloatingNavBar) = rememberPreference(UseFloatingNavBarKey, defaultValue = false)
+        val (useFloatingNavBar) = rememberPreference(UseFloatingNavBarKey, defaultValue = true)
         val (collapseNavBarOnScroll) =
           rememberPreference(CollapseNavBarOnScrollKey, defaultValue = true)
         val floatingNavBarScrollConnection =
@@ -1400,25 +1400,12 @@ class MainActivity : ComponentActivity() {
                         style =
                           MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 24.sp,
+                            fontSize = 28.sp,
+                            letterSpacing = (-0.6).sp,
                           ),
                       )
                     },
                     actions = {
-                      if (showHistoryButton) {
-                        IconButton(onClick = { navController.navigate("history") }) {
-                          Icon(
-                            painter = painterResource(R.drawable.music_history),
-                            contentDescription = stringResource(R.string.history),
-                          )
-                        }
-                      }
-                      IconButton(onClick = { navController.navigate("stats") }) {
-                        Icon(
-                          painter = painterResource(R.drawable.stats),
-                          contentDescription = stringResource(R.string.stats),
-                        )
-                      }
                       if (listenTogetherInTopBar) {
                         IconButton(
                           onClick = { navController.navigate("listen_together_from_topbar") },
@@ -1430,10 +1417,25 @@ class MainActivity : ComponentActivity() {
                         }
                       }
                       IconButton(onClick = { navController.navigate("settings") }) {
-                        Icon(
-                          painter = painterResource(R.drawable.settings),
-                          contentDescription = stringResource(R.string.settings),
-                        )
+                        Box(
+                          modifier =
+                            Modifier.size(32.dp)
+                              .clip(CircleShape)
+                              .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                              .border(
+                                width = 0.75.dp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                                shape = CircleShape,
+                              ),
+                          contentAlignment = Alignment.Center,
+                        ) {
+                          Icon(
+                            painter = painterResource(R.drawable.settings),
+                            contentDescription = stringResource(R.string.settings),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(17.dp),
+                          )
+                        }
                       }
                       val authenticatedHoverProfile =
                         (hoverAuthState as? com.music.echo.auth.HoverAuthSessionState.Authenticated)
@@ -1447,12 +1449,12 @@ class MainActivity : ComponentActivity() {
                       IconButton(onClick = { navController.navigate("profile") }) {
                         Box(
                           modifier =
-                            Modifier.size(32.dp)
+                            Modifier.size(34.dp)
                               .clip(CircleShape)
-                              .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                              .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
                               .border(
                                 width = 1.dp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
                                 shape = CircleShape,
                               ),
                           contentAlignment = Alignment.Center,
@@ -1468,7 +1470,7 @@ class MainActivity : ComponentActivity() {
                               text = profileInitial,
                               style = MaterialTheme.typography.labelLarge,
                               fontWeight = FontWeight.Bold,
-                              color = MaterialTheme.colorScheme.onSurface,
+                              color = MaterialTheme.colorScheme.primary,
                             )
                           }
                         }
@@ -1477,11 +1479,13 @@ class MainActivity : ComponentActivity() {
                     scrollBehavior = topAppBarScrollBehavior,
                     colors =
                       TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor =
+                          if (pureBlack) Color.Black.copy(alpha = 0.92f)
+                          else MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
                         titleContentColor = MaterialTheme.colorScheme.onSurface,
-                        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurface,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
                       ),
                     windowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top),
                     modifier =

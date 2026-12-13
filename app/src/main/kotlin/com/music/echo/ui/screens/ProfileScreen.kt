@@ -128,14 +128,13 @@ fun ProfileScreen(
   var editedUsername by remember(displayUsername) { mutableStateOf(displayUsername) }
   var editError by remember { mutableStateOf<String?>(null) }
   var isSavingUsername by remember { mutableStateOf(false) }
-
   var showSignOutConfirm by remember { mutableStateOf(false) }
 
   Scaffold(
     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
     topBar = {
       TopAppBar(
-        title = { Text("Profile", fontWeight = FontWeight.Bold) },
+        title = { Text("Account", fontWeight = FontWeight.SemiBold) },
         navigationIcon = {
           IconButton(onClick = navController::navigateUp, onLongClick = navController::backToMain) {
             Icon(painterResource(R.drawable.arrow_back), contentDescription = null)
@@ -164,188 +163,182 @@ fun ProfileScreen(
           )
           .verticalScroll(scrollState)
           .padding(horizontal = 16.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-      Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(10.dp))
 
-      // Editorial Liquid Glass Profile Header Card
-      Column(
-        modifier =
-          Modifier.fillMaxWidth()
-            .hoverFrostedGlass(
-              shape = RoundedCornerShape(28.dp),
-              elevated = true,
-              accentTint = MaterialTheme.colorScheme.primary,
-            )
-            .padding(20.dp),
+      // Apple Music Centered Account Header
+      Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)),
+        modifier = Modifier.size(86.dp),
       ) {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-          Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
-            modifier = Modifier.size(68.dp),
-          ) {
-            if (displayPhoto.isNotBlank()) {
-              AsyncImage(
-                model = displayPhoto,
-                contentDescription = "Profile photo",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().clip(CircleShape),
-              )
-            } else {
-              Box(contentAlignment = Alignment.Center) {
-                Text(
-                  text = displayUsername.take(1).ifBlank { "H" }.uppercase(),
-                  style = MaterialTheme.typography.headlineMedium,
-                  fontWeight = FontWeight.ExtraBold,
-                  color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-              }
-            }
-          }
-
-          Column(modifier = Modifier.weight(1f)) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-              Text(
-                text = if (displayUsername.isNotBlank()) "@$displayUsername" else "Hover Member",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-              if (displayPhone.isNotBlank()) {
-                Icon(
-                  imageVector = Icons.Rounded.Verified,
-                  contentDescription = "OTP Verified",
-                  tint = MaterialTheme.colorScheme.primary,
-                  modifier = Modifier.size(18.dp),
-                )
-              }
-            }
-
-            if (displayEmail.isNotBlank()) {
-              Text(
-                text = displayEmail,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-            }
-            if (displayPhone.isNotBlank()) {
-              Text(
-                text = displayPhone,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
-              ) {
-                Text(
-                  text = displayProvider,
-                  style = MaterialTheme.typography.labelSmall,
-                  fontWeight = FontWeight.Bold,
-                  color = MaterialTheme.colorScheme.onPrimaryContainer,
-                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-              }
-              if (isYtmLinked) {
-                Surface(
-                  shape = CircleShape,
-                  color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
-                ) {
-                  Text(
-                    text = ytmAccountName.ifBlank { "YT Music Linked" },
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                  )
-                }
-              }
-            }
-          }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          OutlinedButton(
-            onClick = {
-              editedUsername = displayUsername
-              editError = null
-              showEditUsernameDialog = true
-            },
-            shape = CircleShape,
-            modifier = Modifier.weight(1f),
-          ) {
-            Icon(
-              imageVector = Icons.Rounded.Edit,
-              contentDescription = null,
-              modifier = Modifier.size(16.dp),
+        if (displayPhoto.isNotBlank()) {
+          AsyncImage(
+            model = displayPhoto,
+            contentDescription = "Profile photo",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().clip(CircleShape),
+          )
+        } else {
+          Box(contentAlignment = Alignment.Center) {
+            Text(
+              text = displayUsername.take(1).ifBlank { "H" }.uppercase(),
+              fontSize = 32.sp,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Edit handle", maxLines = 1)
-          }
-
-          Button(
-            onClick = { navController.navigate("settings") },
-            shape = CircleShape,
-            modifier = Modifier.weight(1f),
-          ) {
-            Icon(
-              painter = painterResource(R.drawable.settings),
-              contentDescription = null,
-              modifier = Modifier.size(16.dp),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Full Settings", maxLines = 1)
           }
         }
       }
 
-      Spacer(modifier = Modifier.height(14.dp))
+      Spacer(modifier = Modifier.height(12.dp))
 
-      // Live Listening Metrics Row
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Text(
+          text = if (displayUsername.isNotBlank()) "@$displayUsername" else "Hover Member",
+          fontSize = 22.sp,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onBackground,
+        )
+        if (displayPhone.isNotBlank()) {
+          Icon(
+            imageVector = Icons.Rounded.Verified,
+            contentDescription = "Verified",
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp),
+          )
+        }
+      }
+
+      val subtitleText =
+        listOfNotNull(
+          displayEmail.takeIf { it.isNotBlank() },
+          displayPhone.takeIf { it.isNotBlank() },
+        ).joinToString(" • ")
+      if (subtitleText.isNotBlank()) {
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+          text = subtitleText,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+
+      Spacer(modifier = Modifier.height(10.dp))
+
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+          shape = CircleShape,
+          color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+        ) {
+          Text(
+            text = displayProvider,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+          )
+        }
+        if (isYtmLinked) {
+          Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+          ) {
+            Text(
+              text = ytmAccountName.ifBlank { "YT Music Linked" },
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.SemiBold,
+              color = MaterialTheme.colorScheme.primary,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+          }
+        }
+      }
+
+      Spacer(modifier = Modifier.height(16.dp))
+
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        ProfileStatTile(
+        OutlinedButton(
+          onClick = {
+            editedUsername = displayUsername
+            editError = null
+            showEditUsernameDialog = true
+          },
+          shape = RoundedCornerShape(14.dp),
+          modifier = Modifier.weight(1f).height(44.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.Edit,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+          Text("Edit Handle", maxLines = 1)
+        }
+
+        Button(
+          onClick = { navController.navigate("settings") },
+          shape = RoundedCornerShape(14.dp),
+          modifier = Modifier.weight(1f).height(44.dp),
+        ) {
+          Icon(
+            painter = painterResource(R.drawable.settings),
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+          Text("Settings", maxLines = 1)
+        }
+      }
+
+      Spacer(modifier = Modifier.height(18.dp))
+
+      // Single Unified Frosted Glass Metrics Capsule
+      Row(
+        modifier =
+          Modifier.fillMaxWidth()
+            .hoverFrostedGlass(shape = RoundedCornerShape(20.dp), elevated = true)
+            .clickable { navController.navigate("stats") }
+            .padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        ProfileMetricCell(
           value = makeTimeString(allTimePlayTime).ifBlank { "0m" },
           label = "Listened",
-          onClick = { navController.navigate("stats") },
           modifier = Modifier.weight(1f),
         )
-        ProfileStatTile(
+        Box(
+          modifier =
+            Modifier.width(0.5.dp)
+              .height(30.dp)
+              .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+        )
+        ProfileMetricCell(
           value = uniqueSongsCount.toString(),
           label = "Tracks",
-          onClick = { navController.navigate("stats") },
           modifier = Modifier.weight(1f),
         )
-        ProfileStatTile(
+        Box(
+          modifier =
+            Modifier.width(0.5.dp)
+              .height(30.dp)
+              .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+        )
+        ProfileMetricCell(
           value = uniqueArtistsCount.toString(),
           label = "Artists",
-          onClick = { navController.navigate("stats") },
           modifier = Modifier.weight(1f),
         )
       }
@@ -353,18 +346,13 @@ fun ProfileScreen(
       Spacer(modifier = Modifier.height(18.dp))
 
       Material3SettingsGroup(
-        title = "Your Studio",
+        title = "Library & Sync",
         scrollState = scrollState,
         items =
           listOf(
             Material3SettingsItem(
-              icon = painterResource(R.drawable.settings),
-              title = { Text("Settings") },
-              description = { Text("Audio DSP, Liquid Glass, Appearance & About") },
-              onClick = { navController.navigate("settings") },
-            ),
-            Material3SettingsItem(
               icon = painterResource(R.drawable.account),
+              iconBadgeColor = Color(0xFFFA2D48),
               title = { Text("YouTube Music & Cloud Sync") },
               description = {
                 Text(
@@ -375,19 +363,46 @@ fun ProfileScreen(
               onClick = { navController.navigate("settings/account") },
             ),
             Material3SettingsItem(
+              icon = painterResource(R.drawable.music_history),
+              iconBadgeColor = Color(0xFFFF9F0A),
+              title = { Text("Listening History") },
+              description = { Text("Recently played songs") },
+              onClick = { navController.navigate("history") },
+            ),
+            Material3SettingsItem(
               icon = painterResource(R.drawable.stats),
+              iconBadgeColor = Color(0xFF30D158),
               title = { Text("Listening Stats") },
-              description = { Text("Top artists, songs & time breakdowns") },
+              description = { Text("Top artists, albums & tracks") },
               onClick = { navController.navigate("stats") },
             ),
             Material3SettingsItem(
               icon = painterResource(R.drawable.ic_echo_wrapped),
+              iconBadgeColor = Color(0xFFBF5AF2),
               title = { Text("Hover Wrapped") },
-              description = { Text("Your personalized listening recap") },
+              description = { Text("Your year in sound") },
               onClick = { navController.navigate("wrapped") },
             ),
+          ),
+      )
+
+      Spacer(modifier = Modifier.height(16.dp))
+
+      Material3SettingsGroup(
+        title = "Preferences",
+        scrollState = scrollState,
+        items =
+          listOf(
             Material3SettingsItem(
-              icon = painterResource(R.drawable.grid_view),
+              icon = painterResource(R.drawable.settings),
+              iconBadgeColor = Color(0xFF0A84FF),
+              title = { Text("Settings") },
+              description = { Text("Audio DSP, Liquid Glass, Appearance & About") },
+              onClick = { navController.navigate("settings") },
+            ),
+            Material3SettingsItem(
+              icon = painterResource(R.drawable.icon_preview_default),
+              tintIcon = false,
               title = { Text("App Icon Studio") },
               description = { Text("Choose from 10 Hover Music launcher icons") },
               onClick = { navController.navigate("settings/appearance/app_icon") },
@@ -395,23 +410,22 @@ fun ProfileScreen(
           ),
       )
 
-      Spacer(modifier = Modifier.height(14.dp))
+      Spacer(modifier = Modifier.height(16.dp))
 
       Material3SettingsGroup(
-        title = "Session",
         scrollState = scrollState,
         items =
           listOf(
             Material3SettingsItem(
               icon = painterResource(R.drawable.logout),
+              iconBadgeColor = Color(0xFFFF453A),
               title = {
                 Text(
-                  text = "Sign out",
-                  color = MaterialTheme.colorScheme.error,
+                  text = "Sign Out",
+                  color = Color(0xFFFF453A),
                   fontWeight = FontWeight.SemiBold,
                 )
               },
-              description = { Text("Return to the Hover Music sign-in screen") },
               onClick = { showSignOutConfirm = true },
             ),
           ),
@@ -429,7 +443,7 @@ fun ProfileScreen(
   if (showEditUsernameDialog) {
     AlertDialog(
       onDismissRequest = { if (!isSavingUsername) showEditUsernameDialog = false },
-      title = { Text("Update handle", fontWeight = FontWeight.Bold) },
+      title = { Text("Update Handle", fontWeight = FontWeight.Bold) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
@@ -497,7 +511,7 @@ fun ProfileScreen(
       onDismissRequest = { showSignOutConfirm = false },
       title = { Text("Sign out of Hover Music?", fontWeight = FontWeight.Bold) },
       text = {
-        Text("Your local downloaded library stays on this device. You can sign back in anytime.")
+        Text("Your downloaded library stays on this device. You can sign back in anytime.")
       },
       confirmButton = {
         Button(
@@ -511,35 +525,30 @@ fun ProfileScreen(
             coroutineScope.launch { hoverAuthRepository.signOut() }
           },
         ) {
-          Text("Sign out")
+          Text("Sign Out")
         }
       },
       dismissButton = {
-        TextButton(onClick = { showSignOutConfirm = false }) { Text("Stay signed in") }
+        TextButton(onClick = { showSignOutConfirm = false }) { Text("Cancel") }
       },
     )
   }
 }
 
 @Composable
-private fun ProfileStatTile(
+private fun ProfileMetricCell(
   value: String,
   label: String,
-  onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Column(
-    modifier =
-      modifier
-        .hoverFrostedGlass(shape = RoundedCornerShape(20.dp))
-        .clickable(onClick = onClick)
-        .padding(horizontal = 12.dp, vertical = 14.dp),
+    modifier = modifier.padding(horizontal = 8.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     Text(
       text = value,
       style = MaterialTheme.typography.titleMedium,
-      fontWeight = FontWeight.ExtraBold,
+      fontWeight = FontWeight.Bold,
       color = MaterialTheme.colorScheme.onSurface,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,

@@ -158,7 +158,7 @@ fun Modifier.liquidGlass(
     } else if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
       Color(0xFFFAFAFA)
     } else {
-      Color(0xFF121212)
+      Color(0xFF1C1C1E)
     }
 
   return drawBackdrop(

@@ -330,7 +330,7 @@ class HoverAuthRepository @Inject constructor(
     emailOverride: String? = null,
     passwordToLink: String? = null,
     providerHint: String = "phone",
-  ): Result<HoverUserProfile> =
+  ): Result<HoverAuthSessionState> =
     runCatching {
       val auth = requireNotNull(firebaseAuth) { "Firebase Auth is not initialized." }
       val credential =
@@ -370,8 +370,10 @@ class HoverAuthRepository @Inject constructor(
       val cleanPass = passwordToLink.orEmpty()
       if (cleanEmail.isNotBlank() && cleanPass.isNotBlank() && "password" !in signedInUser.providerData.map { it.providerId }) {
         val emailCred = EmailAuthProvider.getCredential(cleanEmail, cleanPass)
-        runCatching { signedInUser.linkWithCredential(emailCred).awaitResult() }.onFailure { err ->
-          Timber.w(err, "Linking email/password after OTP verification")
+        try {
+          signedInUser.linkWithCredential(emailCred).awaitResult()
+        } catch (collision: FirebaseAuthUserCollisionException) {
+          throw IllegalStateException("This email is already used by another account. Try Sign in instead.", collision)
         }
       }
 
@@ -385,13 +387,26 @@ class HoverAuthRepository @Inject constructor(
           }.getOrNull()
         } else null
 
-      val finalUsername =
-        existingRemote?.username?.takeIf { it.isNotBlank() }
-          ?: desiredUsername.trim().also {
-            require(HoverAuthValidators.isValidUsername(it)) {
-              "Please choose a username (3-24 letters, numbers, or _)."
-            }
-          }
+      val candidateUsername = existingRemote?.username?.takeIf { it.isNotBlank() } ?: desiredUsername.trim()
+      if (candidateUsername.isBlank()) {
+        val pending =
+          HoverAuthSessionState.NeedsCompletion(
+            uid = signedInUser.uid,
+            existingEmail =
+              emailOverride?.trim()?.takeIf { it.isNotBlank() }
+                ?: signedInUser.email.orEmpty().ifBlank { existingRemote?.email.orEmpty() },
+            existingUsername = "",
+            phoneVerified = true,
+            provider = inferPrimaryProvider(signedInUser, providerHint),
+          )
+        _sessionState.value = pending
+        return@runCatching pending
+      }
+
+      require(HoverAuthValidators.isValidUsername(candidateUsername)) {
+        "Please choose a username (3-24 letters, numbers, or _)."
+      }
+      val finalUsername = candidateUsername
 
       val usernameOk = isUsernameAvailable(finalUsername, currentUid = signedInUser.uid).getOrDefault(true)
       require(usernameOk) { "Username @$finalUsername is already taken. Choose another." }
@@ -447,8 +462,9 @@ class HoverAuthRepository @Inject constructor(
       }
 
       cacheProfileLocally(profile)
-      _sessionState.value = HoverAuthSessionState.Authenticated(profile)
-      profile
+      val authed = HoverAuthSessionState.Authenticated(profile)
+      _sessionState.value = authed
+      authed
     }.mapErrorMessage()
 
   suspend fun completeUsernameSetup(
@@ -520,8 +536,9 @@ class HoverAuthRepository @Inject constructor(
       }
 
       cacheProfileLocally(profile)
-      _sessionState.value = HoverAuthSessionState.Authenticated(profile)
-      profile
+      val authed = HoverAuthSessionState.Authenticated(profile)
+      _sessionState.value = authed
+      authed
     }.mapErrorMessage()
 
   suspend fun updateUsername(desiredUsername: String): Result<HoverUserProfile> =

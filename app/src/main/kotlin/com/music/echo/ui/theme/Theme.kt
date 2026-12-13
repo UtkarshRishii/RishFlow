@@ -27,7 +27,7 @@ import echo.music.iad1tya.constants.AppFont
 import echo.music.iad1tya.constants.SelectedFontKey
 import echo.music.iad1tya.utils.rememberPreference
 
-val DefaultThemeColor = Color(0xFFED5564)
+val DefaultThemeColor = Color(0xFFFA2D48)
 
 @Composable
 fun echomusicTheme(
@@ -64,10 +64,6 @@ fun echomusicTheme(
       }
     }
 
-  val useSystemDynamicColor =
-    !isMonochrome &&
-      (themeColor == DefaultThemeColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
-
   val baseColorScheme =
     if (isMonochrome) {
       val dynamicMono =
@@ -78,8 +74,6 @@ fun echomusicTheme(
           style = PaletteStyle.Monochrome,
         )
       remember(dynamicMono) { dynamicMono.toGrayscaleColorScheme() }
-    } else if (useSystemDynamicColor) {
-      if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
       rememberDynamicColorScheme(
         seedColor = themeColor,
@@ -90,11 +84,27 @@ fun echomusicTheme(
     }
 
   val colorScheme =
-    remember(baseColorScheme, pureBlack, darkTheme, isMonochrome) {
-      if (darkTheme && pureBlack) {
-        baseColorScheme.pureBlack(true)
-      } else {
-        baseColorScheme
+    remember(baseColorScheme, pureBlack, darkTheme, isMonochrome, themeColor) {
+      when {
+        darkTheme && pureBlack -> baseColorScheme.pureBlack(true)
+        darkTheme && !isMonochrome ->
+          baseColorScheme.copy(
+            background = Color(0xFF000000),
+            surface = Color(0xFF08080A),
+            surfaceDim = Color(0xFF050507),
+            surfaceBright = Color(0xFF222228),
+            surfaceContainerLowest = Color(0xFF000000),
+            surfaceContainerLow = Color(0xFF111114),
+            surfaceContainer = Color(0xFF18181C),
+            surfaceContainerHigh = Color(0xFF202026),
+            surfaceContainerHighest = Color(0xFF2A2A32),
+            surfaceVariant = Color(0xFF222228),
+            onBackground = Color(0xFFF5F5F7),
+            onSurface = Color(0xFFF5F5F7),
+            onSurfaceVariant = Color(0xFF9898A2),
+            outlineVariant = Color(0x24FFFFFF),
+          )
+        else -> baseColorScheme
       }
     }
 
