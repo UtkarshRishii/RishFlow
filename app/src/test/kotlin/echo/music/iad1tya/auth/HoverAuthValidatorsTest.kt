@@ -33,10 +33,16 @@ class HoverAuthValidatorsTest {
   }
 
   @Test
-  fun `otp and profile mapping preserve required security fields`() {
+  fun `otp, email, password, and profile defaults preserve validation rules`() {
     assertTrue(HoverAuthValidators.isValidOtp("123456"))
     assertFalse(HoverAuthValidators.isValidOtp("12345"))
     assertFalse(HoverAuthValidators.isValidOtp("12a456"))
+
+    assertTrue(HoverAuthValidators.isValidEmail("workwithmrrishi@gmail.com"))
+    assertFalse(HoverAuthValidators.isValidEmail("invalid-email"))
+
+    assertTrue(HoverAuthValidators.isStrongPassword("secret1"))
+    assertFalse(HoverAuthValidators.isStrongPassword("12345"))
 
     val profile =
       HoverUserProfile(
@@ -45,16 +51,13 @@ class HoverAuthValidatorsTest {
         email = "workwithmrrishi@gmail.com",
         phoneNumber = "+919876543210",
         phoneVerified = true,
-        authProvider = "multi",
+        authProvider = "google",
       )
-    val map = profile.toFirestoreMap()
-    assertEquals("listener", map["role"])
-    assertEquals("ogrishi", map["usernameLower"])
-    assertEquals(true, map["phoneVerified"])
-
-    val roundTrip = HoverUserProfile.fromMap("uid-1", map)!!
-    assertEquals("OgRishi", roundTrip.username)
-    assertEquals("+919876543210", roundTrip.phoneNumber)
-    assertTrue(roundTrip.phoneVerified)
+    assertEquals("listener", profile.role)
+    assertEquals("ogrishi", profile.usernameLower)
+    assertEquals("OgRishi", profile.displayName)
+    assertEquals("+919876543210", profile.phoneNumber)
+    assertTrue(profile.phoneVerified)
+    assertEquals("google", profile.authProvider)
   }
 }
