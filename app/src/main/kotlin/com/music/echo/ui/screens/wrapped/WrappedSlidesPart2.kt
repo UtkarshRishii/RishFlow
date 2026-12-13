@@ -503,7 +503,7 @@ private fun ArtistTradingCardView(
           )
           Text(card.discoveryLabel, style = bodyStyle(13.sp), color = palette.accent)
           Text(
-            "RishFlow Tier: ${card.fanTierLabel} (${card.playCount} total streams, ${card.minutesListened} minutes across ${card.uniqueSongsPlayed} distinct tracks).",
+            "Hover Tier: ${card.fanTierLabel} (${card.playCount} total streams, ${card.minutesListened} minutes across ${card.uniqueSongsPlayed} distinct tracks).",
             style = bodyStyle(13.sp),
             color = palette.muted,
           )
@@ -967,7 +967,7 @@ internal fun ThankYouSlide(
         Column {
           Text("PODCAST HOSTS", style = labelStyle(9.sp, 900), color = palette.accent)
           Text(
-            note.topPodcastShowName ?: "RishFlow Podcast Network",
+            note.topPodcastShowName ?: "Hover Podcast Network",
             style = displayStyle(17.sp, 800),
             color = palette.ink,
           )

@@ -934,7 +934,7 @@ class LanSyncManager private constructor(private val appContext: Context) {
                 peerMap[id]
                   ?: LanPeer(
                     id = id,
-                    name = obj.optString("deviceName").ifBlank { "RishFlow Desktop" },
+                    name = obj.optString("deviceName").ifBlank { "Hover Desktop" },
                     platform = obj.optString("platform", "desktop"),
                     host =
                       obj.optString("host").ifBlank {
@@ -1116,7 +1116,7 @@ class LanSyncManager private constructor(private val appContext: Context) {
       val safeIndex = index.coerceIn(0, mediaItems.lastIndex)
       conn.playQueue(
         ListQueue(
-          title = source?.takeIf { it.isNotBlank() } ?: "RishFlow Connect",
+          title = source?.takeIf { it.isNotBlank() } ?: "Hover Connect",
           items = mediaItems,
           startIndex = safeIndex,
           position = positionMs.coerceAtLeast(0L),

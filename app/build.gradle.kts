@@ -36,7 +36,7 @@ android {
   ndkVersion = "28.2.13676358"
 
   defaultConfig {
-    applicationId = vivoIslandPackage ?: "echo.music.iad1tya"
+    applicationId = vivoIslandPackage ?: "com.ogrishi.hovermusic"
     minSdk = 26
     targetSdk = 36
     versionCode = 172
@@ -172,8 +172,8 @@ android {
       buildConfigField("String", "ARCHITECTURE", "\"release\"")
     }
     debug {
-      // The island matches the exact package name, so no suffix for vivo builds.
-      applicationIdSuffix = if (vivoIslandPackage == null) ".debug" else null
+      // Match com.ogrishi.hovermusic in google-services.json across debug & release
+      applicationIdSuffix = null
       isDebuggable = true
       signingConfig = signingConfigs.getByName("debug")
       buildConfigField("String", "ARCHITECTURE", "\"debug\"")
@@ -261,10 +261,16 @@ dependencies {
   implementation(project(":dsp-core"))
   implementation(project(":usbaudio"))
 
-  // Firebase - GMS flavor only (excluded from F-Droid / FOSS builds)
-  "gmsImplementation"(platform("com.google.firebase:firebase-bom:35.2.0"))
-  "gmsImplementation"("com.google.firebase:firebase-analytics")
-  "gmsImplementation"("com.google.firebase:firebase-crashlytics")
+  // Firebase & Auth Backend (hovermusic)
+  implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+  implementation("com.google.firebase:firebase-analytics")
+  implementation("com.google.firebase:firebase-crashlytics")
+  implementation("com.google.firebase:firebase-auth")
+  implementation("com.google.firebase:firebase-firestore")
+  implementation("androidx.credentials:credentials:1.6.0")
+  implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+  implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
+  implementation("com.google.android.gms:play-services-auth:21.5.1")
 
   // GMS Location Services for high-accuracy weather AI context
   "gmsImplementation"(libs.play.services.location)

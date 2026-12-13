@@ -97,10 +97,31 @@ fun AppIconSettingsScreen(
     listOf(
       AppIconOption(
         type = AppIconType.DEFAULT,
-        title = "RishFlow Signature",
-        styleTag = "Signature",
-        description = "Obsidian crest & crimson pulse",
+        title = "Hover Note (Primary)",
+        styleTag = "Official Primary",
+        description = "Luminous cyan glass note crest",
         previewRes = R.drawable.icon_preview_default,
+      ),
+      AppIconOption(
+        type = AppIconType.HOVER_WAVE,
+        title = "Hover Wave",
+        styleTag = "Official #1",
+        description = "Cyan holographic acoustic waveform orb",
+        previewRes = R.drawable.icon_preview_wave,
+      ),
+      AppIconOption(
+        type = AppIconType.VINYL_NOIR,
+        title = "Hover Vinyl",
+        styleTag = "Official #2",
+        description = "Cyan & violet neon turntable disc",
+        previewRes = R.drawable.icon_preview_vinyl,
+      ),
+      AppIconOption(
+        type = AppIconType.HOVER_HEADPHONES,
+        title = "Hover Studio",
+        styleTag = "Official #3",
+        description = "Neon studio headphones & EQ glow",
+        previewRes = R.drawable.icon_preview_headphones,
       ),
       AppIconOption(
         type = AppIconType.APPLE_STYLE,
@@ -122,13 +143,6 @@ fun AppIconSettingsScreen(
         styleTag = "Cyber",
         description = "Electric cyan & magenta double halo",
         previewRes = R.drawable.icon_preview_neon_glass,
-      ),
-      AppIconOption(
-        type = AppIconType.VINYL_NOIR,
-        title = "Vinyl Noir",
-        styleTag = "Audiophile",
-        description = "Carbon disc grooves & champagne gold",
-        previewRes = R.drawable.icon_preview_vinyl,
       ),
       AppIconOption(
         type = AppIconType.AURORA_MIST,
@@ -154,8 +168,8 @@ fun AppIconSettingsScreen(
       AppIconOption(
         type = AppIconType.STATIC,
         title = "Classic Coral",
-        styleTag = "Studio",
-        description = "Bold coral-vermilion RishFlow emblem",
+        styleTag = "Classic",
+        description = "Bold coral-vermilion studio emblem",
         previewRes = R.drawable.icon_preview_static,
       ),
     )
@@ -191,14 +205,14 @@ fun AppIconSettingsScreen(
       item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
           Text(
-            text = "Aesthetic RishFlow Editions",
+            text = "Aesthetic Hover Music Editions",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold,
           )
           Spacer(modifier = Modifier.height(2.dp))
           Text(
-            text = "Pick an original launcher icon style curated for RishFlow.",
+            text = "Pick an original launcher icon style curated for Hover Music.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )

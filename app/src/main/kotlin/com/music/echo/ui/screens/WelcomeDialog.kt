@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
@@ -140,16 +141,16 @@ private fun WelcomeAppCard() {
     ) {
       val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
       AsyncImage(
-        model = R.mipmap.ic_launcher,
-        contentDescription = null,
+        model = R.drawable.hover_primary_logo,
+        contentDescription = "Hover Music Logo",
         modifier =
           Modifier.size(100.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainer),
+            .clip(RoundedCornerShape(26.dp))
+            .background(Color.Black),
       )
       Spacer(Modifier.height(4.dp))
       Text(
-        text = "RishFlow",
+        text = "Hover Music",
         style = MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface,

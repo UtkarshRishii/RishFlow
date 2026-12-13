@@ -240,7 +240,7 @@ private fun CardHeader(data: WrappedData, theme: WrappedPosterTheme, dims: CardD
     )
     Spacer(Modifier.width(dims.d(6)))
     Text(
-      "RishFlow",
+      "Hover Music",
       style = displayStyle(dims.s(15f), 700, -0.02f),
       color = theme.composeHeadline,
     )
@@ -734,11 +734,11 @@ private fun SlideHighlightLayout(
         QuadPoster(
           "THANK YOU",
           data.thankYouNote.topArtistName,
-          "and RishFlow creators",
+          "and Hover Music creators",
           listOf(
             data.thankYouNote.artistMessage,
             data.thankYouNote.topPodcastShowName?.let { "Host shoutout: $it" }
-              ?: "Here's to next year on RishFlow!",
+              ?: "Here's to next year on Hover Music!",
           ),
         )
       WrappedSlideKind.ARTIST_TRADING_CARDS -> {
@@ -767,7 +767,7 @@ private fun SlideHighlightLayout(
       }
       WrappedSlideKind.SUMMARY_POSTER ->
         QuadPoster(
-          "RISHFLOW WRAPPED ${data.yearLabel}",
+          "HOVER WRAPPED ${data.yearLabel}",
           data.topSong?.title ?: "-",
           data.topArtist?.title ?: "-",
           listOf(

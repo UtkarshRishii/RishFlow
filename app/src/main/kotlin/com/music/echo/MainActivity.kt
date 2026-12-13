@@ -281,6 +281,8 @@ class MainActivity : ComponentActivity() {
 
   @Inject lateinit var syncUtils: SyncUtils
 
+  @Inject lateinit var hoverAuthRepository: com.music.echo.auth.HoverAuthRepository
+
   @Inject
   lateinit var listenTogetherManager: echo.music.iad1tya.listentogether.ListenTogetherManager
   private lateinit var navController: NavHostController
@@ -763,6 +765,29 @@ class MainActivity : ComponentActivity() {
       isMonochrome = isMonochrome,
       themeColor = themeColor,
     ) {
+      val hoverAuthState by hoverAuthRepository.sessionState.collectAsState()
+      when (hoverAuthState) {
+        com.music.echo.auth.HoverAuthSessionState.Loading -> {
+          Box(
+            modifier = Modifier.fillMaxSize().background(Color(0xFF07090F)),
+            contentAlignment = Alignment.Center,
+          ) {
+            androidx.compose.foundation.Image(
+              painter = painterResource(R.drawable.hover_primary_logo),
+              contentDescription = "Hover Music",
+              modifier = Modifier.size(96.dp).clip(RoundedCornerShape(26.dp)),
+            )
+          }
+          return@echomusicTheme
+        }
+        com.music.echo.auth.HoverAuthSessionState.Unauthenticated,
+        is com.music.echo.auth.HoverAuthSessionState.NeedsCompletion -> {
+          com.music.echo.ui.screens.HoverAuthScreen()
+          return@echomusicTheme
+        }
+        is com.music.echo.auth.HoverAuthSessionState.Authenticated -> Unit
+      }
+
       val hapticHelper = rememberHapticHelper()
 
       if (showUpdateDialog) {
@@ -1194,7 +1219,7 @@ class MainActivity : ComponentActivity() {
 
         val currentTitle =
           when (navBackStackEntry?.destination?.route) {
-            Screens.Home.route -> "RishFlow"
+            Screens.Home.route -> "Hover Music"
             Screens.Search.route -> stringResource(R.string.search)
             Screens.Library.route -> stringResource(R.string.filter_library)
             Screens.ListenTogether.route -> stringResource(R.string.together)
@@ -1905,7 +1930,7 @@ class MainActivity : ComponentActivity() {
                     androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
                 ) {
                   Text(
-                    "Enter the 6-digit RishFlow Connect code shown on ${pairReq.peer.name} to bind devices and sync.",
+                    "Enter the 6-digit Hover Connect code shown on ${pairReq.peer.name} to bind devices and sync.",
                   )
                   androidx.compose.material3.OutlinedTextField(
                     value = codeInput,

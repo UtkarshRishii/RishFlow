@@ -596,7 +596,7 @@ fun PlayerMenu(
             )
             add(
               Material3MenuItemData(
-                title = { Text(text = "RishFlow Connect") },
+                title = { Text(text = "Hover Connect") },
                 icon = {
                   Icon(
                     painter = painterResource(R.drawable.ic_echo_connect),

@@ -84,7 +84,7 @@ fun EchoConnectSettingsScreen(
 
   Column(modifier = Modifier.fillMaxSize()) {
     TopAppBar(
-      title = { Text("RishFlow Connect") },
+      title = { Text("Hover Connect") },
       navigationIcon = {
         IconButton(
           onClick = navController::navigateUp,
@@ -134,7 +134,7 @@ fun EchoConnectSettingsScreen(
           }
           Column(modifier = Modifier.weight(1f)) {
             Text(
-              text = "RishFlow Connect",
+              text = "Hover Connect",
               style = MaterialTheme.typography.titleMedium,
               fontWeight = FontWeight.SemiBold,
             )
@@ -322,7 +322,7 @@ fun EchoConnectSettingsScreen(
               Material3SettingsItem(
                 icon = painterResource(R.drawable.ic_echo_connect),
                 title = { Text("Searching Wi-Fi...") },
-                description = { Text("Open RishFlow on your Desktop on the same Wi-Fi") },
+                description = { Text("Open Hover Music on your Desktop on the same Wi-Fi") },
                 onClick = {},
               ),
             )

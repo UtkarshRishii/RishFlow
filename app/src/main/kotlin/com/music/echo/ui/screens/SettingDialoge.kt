@@ -74,7 +74,7 @@ fun SettingDialoge(
           .padding(bottom = 28.dp, start = 16.dp, end = 16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      // RishFlow Signature Hub Header (no popup / promo banners)
+      // Hover Signature Hub Header (no popup / promo banners)
       Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -102,13 +102,13 @@ fun SettingDialoge(
               modifier =
                 Modifier.size(46.dp)
                   .clip(RoundedCornerShape(14.dp))
-                  .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
+                  .background(androidx.compose.ui.graphics.Color.Black),
               contentAlignment = Alignment.Center,
             ) {
               Image(
-                painter = painterResource(R.drawable.ic_launcher_nobg),
-                contentDescription = "RishFlow",
-                modifier = Modifier.size(28.dp),
+                painter = painterResource(R.drawable.hover_primary_logo),
+                contentDescription = "Hover Music",
+                modifier = Modifier.fillMaxSize(),
               )
             }
           }
@@ -121,7 +121,7 @@ fun SettingDialoge(
               horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               Text(
-                text = if (isLoggedIn) accountName else "RishFlow",
+                text = if (isLoggedIn) accountName else "Hover Music",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -307,7 +307,7 @@ fun SettingDialoge(
               Material3SettingsItem(
                 title = {
                   Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("RishFlow Wrapped")
+                    Text("Hover Wrapped")
                     Spacer(Modifier.width(8.dp))
                     Surface(
                       color = MaterialTheme.colorScheme.primaryContainer,
@@ -433,7 +433,7 @@ fun SettingDialoge(
         horizontalArrangement = Arrangement.Center,
       ) {
         Text(
-          text = "RishFlow • Crafted by OG RISHI",
+          text = "Hover Music • Crafted by OG RISHI",
           style = MaterialTheme.typography.bodySmall,
           color = onSecondaryColor,
           modifier = Modifier.padding(4.dp),

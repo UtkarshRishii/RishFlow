@@ -83,7 +83,7 @@ fun NavigationTitle(
       )
     }
 
-    // Signature RishFlow tonal primary play action pill
+    // Signature Hover Music tonal primary play action pill
     onPlayAllClick?.let { playAllClick ->
       androidx.compose.material3.FilledIconButton(
         onClick = playAllClick,

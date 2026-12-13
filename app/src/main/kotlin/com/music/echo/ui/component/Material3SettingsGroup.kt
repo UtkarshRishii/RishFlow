@@ -3,6 +3,7 @@ package echo.music.iad1tya.ui.component
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -162,15 +163,26 @@ private fun Material3SettingsItemRow(
             }
           } else {
             if (item.tintIcon) {
-              Icon(
-                painter = icon,
-                contentDescription = null,
-                tint =
-                  if (!item.enabled) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                  else if (item.isHighlighted) MaterialTheme.colorScheme.onSurface
-                  else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                modifier = Modifier.size(if (compact) 20.dp else 24.dp),
-              )
+              Box(
+                modifier =
+                  Modifier.size(if (compact) 34.dp else 40.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(
+                      if (item.isHighlighted) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                      else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
+                    ),
+                contentAlignment = Alignment.Center,
+              ) {
+                Icon(
+                  painter = icon,
+                  contentDescription = null,
+                  tint =
+                    if (!item.enabled) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    else if (item.isHighlighted) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                  modifier = Modifier.size(if (compact) 19.dp else 21.dp),
+                )
+              }
             } else {
               Image(
                 painter = icon,
@@ -210,9 +222,17 @@ private fun Material3SettingsItemRow(
       }
     }
 
-    item.trailingContent?.let { trailing ->
+    if (item.trailingContent != null) {
       Spacer(modifier = Modifier.width(8.dp))
-      trailing()
+      item.trailingContent.invoke()
+    } else if (item.onClick != null && item.enabled) {
+      Spacer(modifier = Modifier.width(8.dp))
+      Icon(
+        painter = androidx.compose.ui.res.painterResource(echo.music.iad1tya.R.drawable.arrow_forward),
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+        modifier = Modifier.size(16.dp),
+      )
     }
   }
 }

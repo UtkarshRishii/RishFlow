@@ -521,7 +521,7 @@ internal fun AlbumCrate3D(
               color = palette.ink,
             )
             Text(
-              "Spun ${crate.playCount} times for ${crate.minutesListened} minutes on RishFlow.",
+              "Spun ${crate.playCount} times for ${crate.minutesListened} minutes on Hover Music.",
               style = bodyStyle(12.sp),
               color = palette.muted,
             )

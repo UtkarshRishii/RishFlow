@@ -6,7 +6,10 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
@@ -28,7 +32,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.*
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton as MaterialIconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -39,26 +58,36 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.music.echo.auth.HoverAuthPreferences
+import echo.music.iad1tya.BuildConfig
 import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.R
+import echo.music.iad1tya.constants.AudioQuality
+import echo.music.iad1tya.constants.AudioQualityKey
 import echo.music.iad1tya.echomusic.updater.getUpdateAvailableState
 import echo.music.iad1tya.ui.component.IconButton
 import echo.music.iad1tya.ui.component.Material3SettingsGroup
 import echo.music.iad1tya.ui.component.Material3SettingsItem
 import echo.music.iad1tya.ui.screens.Screens
 import echo.music.iad1tya.ui.utils.backToMain
+import echo.music.iad1tya.utils.rememberEnumPreference
+import echo.music.iad1tya.utils.rememberPreference
 
 private enum class SettingsCategory(val label: String) {
   ALL("All"),
   AUDIO("Audio & DSP"),
-  ACCOUNT("Account & Sync"),
+  ACCOUNT("Account & Cloud"),
   PERSONALIZE("Personalize"),
   LIBRARY("Library"),
   SYSTEM("System"),
@@ -75,6 +104,11 @@ fun SettingsScreen(
   val isUpdateAvailable =
     getUpdateAvailableState(context) &&
       echo.music.iad1tya.echomusic.updater.getAutoUpdateCheckSetting(context)
+
+  val hoverUsername by rememberPreference(HoverAuthPreferences.UsernameKey, "")
+  val hoverEmail by rememberPreference(HoverAuthPreferences.EmailKey, "")
+  val hoverPhone by rememberPreference(HoverAuthPreferences.PhoneKey, "")
+  val audioQuality by rememberEnumPreference(AudioQualityKey, defaultValue = AudioQuality.OPUS)
 
   var searchQuery by rememberSaveable { mutableStateOf("") }
   var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.ALL) }
@@ -112,7 +146,7 @@ fun SettingsScreen(
     searchLower.isBlank() || terms.any { it.lowercase().contains(searchLower) }
 
   val accountItems = buildList {
-    if (matches(accountText, accountDesc)) {
+    if (matches(accountText, accountDesc, "firebase", "google", "phone", "otp")) {
       add(
         Material3SettingsItem(
           isHighlighted = (highlightKey == accountText),
@@ -123,13 +157,13 @@ fun SettingsScreen(
         ),
       )
     }
-    if (matches("rishflow connect", "echo connect", "sync", "desktop", "pair")) {
+    if (matches("hover connect", "echo connect", "sync", "desktop", "pair")) {
       add(
         Material3SettingsItem(
-          isHighlighted = (highlightKey == "RishFlow Connect" || highlightKey == "Echo Connect"),
+          isHighlighted = (highlightKey == "Hover Connect" || highlightKey == "Echo Connect"),
           icon = painterResource(R.drawable.ic_echo_connect),
-          title = { Text("RishFlow Connect") },
-          description = { Text("Pair with Desktop, sync account, playlists & playback") },
+          title = { Text("Hover Connect") },
+          description = { Text("Pair devices, sync playlists & handoff playback") },
           onClick = { navController.navigate("settings/echo_connect") },
         ),
       )
@@ -155,11 +189,11 @@ fun SettingsScreen(
         ),
       )
     }
-    if (matches("rishflow wrapped", "echo wrapped", "wrapped", "replay")) {
+    if (matches("hover wrapped", "wrapped", "replay")) {
       add(
         Material3SettingsItem(
           icon = painterResource(R.drawable.ic_echo_wrapped),
-          title = { Text("RishFlow Wrapped") },
+          title = { Text("Hover Wrapped") },
           description = { Text("Your year in sound & personal music recap") },
           onClick = { navController.navigate("wrapped") },
         ),
@@ -195,7 +229,7 @@ fun SettingsScreen(
         Material3SettingsItem(
           icon = painterResource(R.drawable.graphic_eq),
           title = { Text("Audio Lab & Signal Path") },
-          description = { Text("Progenitor studio reverb, Spatial 8D orbit & live DSP chain") },
+          description = { Text("Studio reverb, Spatial 8D orbit & live DSP chain") },
           onClick = { navController.navigate("settings/audio_lab") },
         ),
       )
@@ -224,7 +258,7 @@ fun SettingsScreen(
   }
 
   val personalizeItems = buildList {
-    if (matches(appearanceText, appearanceDesc, "theme", "liquid glass", "font")) {
+    if (matches(appearanceText, appearanceDesc, "theme", "liquid glass", "font", "icon")) {
       add(
         Material3SettingsItem(
           isHighlighted = (highlightKey == appearanceText),
@@ -232,6 +266,16 @@ fun SettingsScreen(
           title = { Text(appearanceText) },
           description = { Text(appearanceDesc) },
           onClick = { navController.navigate("settings/appearance") },
+        ),
+      )
+    }
+    if (matches("app icon", "official", "wave", "vinyl", "headphones", "disco", "apple")) {
+      add(
+        Material3SettingsItem(
+          icon = painterResource(R.drawable.grid_view),
+          title = { Text("App Icon Studio") },
+          description = { Text("4 Official Hover logos & curated aesthetic styles") },
+          onClick = { navController.navigate("settings/appearance/app_icon") },
         ),
       )
     }
@@ -244,9 +288,7 @@ fun SettingsScreen(
               text = "Ai",
               style = MaterialTheme.typography.titleMedium,
               fontWeight = FontWeight.Bold,
-              color =
-                if (highlightKey == aiLyricsText) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurfaceVariant,
+              color = MaterialTheme.colorScheme.primary,
             )
           },
           title = { Text(aiLyricsText) },
@@ -376,7 +418,8 @@ fun SettingsScreen(
   val allTopLevelItems = accountItems + audioItems + personalizeItems + libraryItems + systemItems
 
   val scrollState = rememberScrollState()
-  val showTopBarTitle by remember { derivedStateOf { scrollState.value > 100 } }
+  val showTopBarTitle by remember { derivedStateOf { scrollState.value > 110 } }
+
   Column(
     Modifier.windowInsetsPadding(
         LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal),
@@ -389,36 +432,193 @@ fun SettingsScreen(
         LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top),
       ),
     )
+
+    // Flagship Hover Studio Header
     Row(
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
-      modifier = Modifier.padding(start = 6.dp, top = 20.dp, bottom = 14.dp),
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 14.dp, start = 4.dp, end = 4.dp),
     ) {
-      Box(
-        modifier =
-          Modifier.width(5.dp)
-            .height(28.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primary),
-      )
-      Column {
+      Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color.Black,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+        modifier = Modifier.size(44.dp),
+      ) {
+        Image(
+          painter = painterResource(R.drawable.hover_primary_logo),
+          contentDescription = "Hover Music",
+          contentScale = ContentScale.Crop,
+          modifier = Modifier.fillMaxSize(),
+        )
+      }
+      Column(modifier = Modifier.weight(1f)) {
         Text(
-          text = stringResource(R.string.settings),
-          style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+          text = "Settings",
+          style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
           color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
-          text = "RishFlow Studio Controls",
+          text = "Hover Music Control Center",
           style = MaterialTheme.typography.labelMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
+      Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = CircleShape,
+      ) {
+        Text(
+          text = audioQuality.name,
+          style = MaterialTheme.typography.labelSmall,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onPrimaryContainer,
+          modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+        )
+      }
     }
 
+    // Hover Verified Identity Card
+    if (searchQuery.isEmpty()) {
+      Card(
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        modifier =
+          Modifier.fillMaxWidth()
+            .padding(bottom = 14.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable { navController.navigate("settings/account") },
+      ) {
+        Box(
+          modifier =
+            Modifier.fillMaxWidth()
+              .background(
+                Brush.horizontalGradient(
+                  listOf(
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    Color.Transparent,
+                  ),
+                ),
+              )
+              .padding(16.dp),
+        ) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+          ) {
+            Surface(
+              shape = CircleShape,
+              color = MaterialTheme.colorScheme.primaryContainer,
+              modifier = Modifier.size(48.dp),
+            ) {
+              Box(contentAlignment = Alignment.Center) {
+                Text(
+                  text = hoverUsername.take(1).ifBlank { "H" }.uppercase(),
+                  style = MaterialTheme.typography.titleLarge,
+                  fontWeight = FontWeight.ExtraBold,
+                  color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+              }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                Text(
+                  text = if (hoverUsername.isNotBlank()) "@$hoverUsername" else "Hover Account",
+                  style = MaterialTheme.typography.titleMedium,
+                  fontWeight = FontWeight.Bold,
+                  color = MaterialTheme.colorScheme.onSurface,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+                if (hoverPhone.isNotBlank()) {
+                  Icon(
+                    imageVector = Icons.Rounded.Verified,
+                    contentDescription = "OTP Verified",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                  )
+                }
+              }
+              Text(
+                text =
+                  listOfNotNull(
+                    hoverEmail.takeIf { it.isNotBlank() },
+                    hoverPhone.takeIf { it.isNotBlank() },
+                  ).joinToString(" • ").ifBlank { "Manage Firebase Profile & YouTube Sync" },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+            Surface(
+              shape = CircleShape,
+              color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            ) {
+              Text(
+                text = "Manage",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+              )
+            }
+          }
+        }
+      }
+
+      // Quick Studio 2x2 Bento Grid
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        StudioBentoTile(
+          title = "Appearance",
+          subtitle = "Theme & Glass",
+          iconRes = R.drawable.palette,
+          onClick = { navController.navigate("settings/appearance") },
+          modifier = Modifier.weight(1f),
+        )
+        StudioBentoTile(
+          title = "App Icons",
+          subtitle = "Hover Official",
+          previewRes = R.drawable.icon_preview_default,
+          onClick = { navController.navigate("settings/appearance/app_icon") },
+          modifier = Modifier.weight(1f),
+        )
+      }
+      Spacer(modifier = Modifier.height(10.dp))
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        StudioBentoTile(
+          title = "Audio Lab",
+          subtitle = "EQ & Spatial 8D",
+          iconRes = R.drawable.graphic_eq,
+          onClick = { navController.navigate("settings/audio_lab") },
+          modifier = Modifier.weight(1f),
+        )
+        StudioBentoTile(
+          title = "Playback",
+          subtitle = "Mix & Quality",
+          iconRes = R.drawable.play,
+          onClick = { navController.navigate("settings/player") },
+          modifier = Modifier.weight(1f),
+        )
+      }
+    }
+
+    // Pill Search Bar
     TextField(
       value = searchQuery,
       onValueChange = { searchQuery = it },
-      placeholder = { Text(stringResource(R.string.search)) },
+      placeholder = { Text("Search settings, icons, audio...") },
       leadingIcon = {
         Icon(
           imageVector = Icons.Rounded.Search,
@@ -427,7 +627,7 @@ fun SettingsScreen(
       },
       trailingIcon = {
         if (searchQuery.isNotEmpty()) {
-          IconButton(onClick = { searchQuery = "" }) {
+          MaterialIconButton(onClick = { searchQuery = "" }) {
             Icon(imageVector = Icons.Rounded.Clear, contentDescription = "Clear")
           }
         }
@@ -438,11 +638,11 @@ fun SettingsScreen(
         TextFieldDefaults.colors(
           focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
           unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-          focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-          unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-          disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+          focusedIndicatorColor = Color.Transparent,
+          unfocusedIndicatorColor = Color.Transparent,
+          disabledIndicatorColor = Color.Transparent,
         ),
-      modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 12.dp),
+      modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
     )
 
     if (searchQuery.isEmpty()) {
@@ -450,7 +650,7 @@ fun SettingsScreen(
         modifier =
           Modifier.fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         SettingsCategory.entries.forEach { category ->
@@ -458,7 +658,12 @@ fun SettingsScreen(
             selected = selectedCategory == category,
             onClick = { selectedCategory = category },
             shape = CircleShape,
-            label = { Text(category.label) },
+            colors =
+              FilterChipDefaults.filterChipColors(
+                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+              ),
+            label = { Text(category.label, fontWeight = FontWeight.Medium) },
           )
         }
       }
@@ -502,7 +707,6 @@ fun SettingsScreen(
           text = "No settings found for \"$searchQuery\"",
           style = MaterialTheme.typography.bodyLarge,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          textAlign = TextAlign.Center,
           modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
       } else {
@@ -531,7 +735,7 @@ fun SettingsScreen(
           accountItems.isNotEmpty()
       ) {
         Material3SettingsGroup(
-          title = "Account & Sync",
+          title = "Account & Cloud",
           scrollState = scrollState,
           items = accountItems,
         )
@@ -543,7 +747,7 @@ fun SettingsScreen(
           selectedCategory == SettingsCategory.PERSONALIZE) && personalizeItems.isNotEmpty()
       ) {
         Material3SettingsGroup(
-          title = "Personalization & AI",
+          title = "Personalization & Icons",
           scrollState = scrollState,
           items = personalizeItems,
         )
@@ -574,14 +778,47 @@ fun SettingsScreen(
       }
     }
 
-    Spacer(modifier = Modifier.height(20.dp))
-    Text(
-      text = "RishFlow • Music, Your Way. • OG RISHI",
-      style = MaterialTheme.typography.labelMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-      textAlign = TextAlign.Center,
+    // Hover Music Brand Footer Card
+    Spacer(modifier = Modifier.height(24.dp))
+    Card(
+      shape = RoundedCornerShape(22.dp),
+      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+      elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
       modifier = Modifier.fillMaxWidth(),
-    )
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Image(
+          painter = painterResource(R.drawable.hover_primary_logo),
+          contentDescription = "Hover Music",
+          contentScale = ContentScale.Crop,
+          modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+          Text(
+            text = "Hover Music",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+          Text(
+            text = "Music, Your Way. • Crafted by OG RISHI",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        Text(
+          text = "v${BuildConfig.VERSION_NAME}",
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.primary,
+          fontWeight = FontWeight.SemiBold,
+        )
+      }
+    }
+
     Spacer(modifier = Modifier.height(36.dp))
     Spacer(
       Modifier.windowInsetsPadding(
@@ -597,14 +834,83 @@ fun SettingsScreen(
         enter = androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.fadeOut(),
       ) {
-        Text(text = stringResource(R.string.settings), style = MaterialTheme.typography.titleLarge)
+        Text("Settings")
       }
     },
     navigationIcon = {
-      IconButton(onClick = { navController.navigateUp() }, onLongClick = navController::backToMain) {
+      IconButton(onClick = navController::navigateUp, onLongClick = navController::backToMain) {
         Icon(painterResource(R.drawable.arrow_back), contentDescription = null)
       }
     },
+    colors =
+      TopAppBarDefaults.topAppBarColors(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+      ),
     scrollBehavior = scrollBehavior,
   )
+}
+
+@Composable
+private fun StudioBentoTile(
+  title: String,
+  subtitle: String,
+  modifier: Modifier = Modifier,
+  iconRes: Int? = null,
+  previewRes: Int? = null,
+  onClick: () -> Unit,
+) {
+  Card(
+    shape = RoundedCornerShape(22.dp),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    modifier = modifier.clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(14.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      if (previewRes != null) {
+        Image(
+          painter = painterResource(previewRes),
+          contentDescription = null,
+          contentScale = ContentScale.Crop,
+          modifier = Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)),
+        )
+      } else if (iconRes != null) {
+        Box(
+          modifier =
+            Modifier.size(38.dp)
+              .clip(RoundedCornerShape(11.dp))
+              .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)),
+          contentAlignment = Alignment.Center,
+        ) {
+          Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(20.dp),
+          )
+        }
+      }
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text = title,
+          style = MaterialTheme.typography.titleSmall,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+          text = subtitle,
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+    }
+  }
 }

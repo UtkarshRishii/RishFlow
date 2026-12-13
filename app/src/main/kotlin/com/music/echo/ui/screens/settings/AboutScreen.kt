@@ -211,7 +211,7 @@ private fun AboutAppCard() {
             scaleY = scale
             cameraDistance = 12f * density
           }
-          .clip(CircleShape)
+          .clip(RoundedCornerShape(26.dp))
           .clickable(
             interactionSource = interactionSource,
             indication = null,
@@ -219,28 +219,17 @@ private fun AboutAppCard() {
           ),
       contentAlignment = Alignment.Center,
     ) {
-      if (rotation <= 90f) {
-        Image(
-          painter = painterResource(R.drawable.ic_launcher_nobg),
-          contentDescription = null,
-          colorFilter = ColorFilter.tint(if (isDark) Color.White else Color(0xFFEA3829)),
-          modifier = Modifier.fillMaxSize(),
-        )
-      } else {
-        Image(
-          painter = painterResource(R.drawable.ic_launcher_nobg),
-          contentDescription = null,
-          colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary),
-          modifier =
-            Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }, // Un-flip the backside image
-        )
-      }
+      Image(
+        painter = painterResource(R.drawable.hover_primary_logo),
+        contentDescription = "Hover Music Logo",
+        modifier = Modifier.fillMaxSize(),
+      )
     }
 
     Spacer(Modifier.height(4.dp))
 
     Text(
-      text = if (rotation <= 90f) "RishFlow" else "Developed & customized by OG RISHI",
+      text = if (rotation <= 90f) "Hover Music" else "Developed & customized by OG RISHI",
       style = MaterialTheme.typography.titleLarge,
       fontWeight = FontWeight.Bold,
       color = MaterialTheme.colorScheme.onSurface,

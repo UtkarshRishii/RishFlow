@@ -1972,7 +1972,7 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
     ),
 
     // About Screen - Developer Info & Social Media
-    SearchableSetting("OG RISHI", "RishFlow Developer", "About", "settings/about"),
+    SearchableSetting("OG RISHI", "Hover Music Developer", "About", "settings/about"),
     SearchableSetting("Email", "workwithmrrishi@gmail.com", "About", "settings/about"),
     SearchableSetting("Instagram", "@_ogrishi", "About", "settings/about"),
     SearchableSetting("GitHub", "utkarshrishii", "About", "settings/about"),
@@ -2435,8 +2435,26 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
           "settings/appearance/app_icon",
         ),
         SearchableSetting(
-          "RishFlow Signature Icon",
-          "Obsidian crest with crimson-amber acoustic arc",
+          "Hover Note (Primary) Icon",
+          "Luminous cyan translucent note official primary emblem",
+          "Appearance",
+          "settings/appearance/app_icon",
+        ),
+        SearchableSetting(
+          "Hover Wave Icon",
+          "Cyan holographic acoustic waveform official emblem",
+          "Appearance",
+          "settings/appearance/app_icon",
+        ),
+        SearchableSetting(
+          "Hover Vinyl Icon",
+          "Cyan & violet neon turntable official emblem",
+          "Appearance",
+          "settings/appearance/app_icon",
+        ),
+        SearchableSetting(
+          "Hover Studio Icon",
+          "Neon studio headphones & EQ official emblem",
           "Appearance",
           "settings/appearance/app_icon",
         ),
@@ -2455,12 +2473,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
         SearchableSetting(
           "Neon Pulse Icon",
           "Cyberpunk midnight backdrop with electric cyan-magenta halo",
-          "Appearance",
-          "settings/appearance/app_icon",
-        ),
-        SearchableSetting(
-          "Vinyl Noir Icon",
-          "Matte audiophile vinyl grooves with brushed champagne gold",
           "Appearance",
           "settings/appearance/app_icon",
         ),
@@ -2484,7 +2496,7 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
         ),
         SearchableSetting(
           "Classic Coral Icon",
-          "Minimalist coral-vermilion RishFlow studio emblem",
+          "Minimalist coral-vermilion studio emblem",
           "Appearance",
           "settings/appearance/app_icon",
         ),
@@ -2626,7 +2638,7 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
           "settings/listening_summary",
         ),
         SearchableSetting(
-          "RishFlow Wrapped",
+          "Hover Wrapped",
           "View your personalized music journey and listening story",
           "Listening Summary",
           "wrapped",

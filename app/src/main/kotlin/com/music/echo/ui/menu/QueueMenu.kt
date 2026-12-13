@@ -126,11 +126,11 @@ fun QueueMenu(
   if (showWhyDialog) {
     androidx.compose.material3.AlertDialog(
       onDismissRequest = { showWhyDialog = false },
-      title = { androidx.compose.material3.Text(text = "RishFlow Brain Recommendation") },
+      title = { androidx.compose.material3.Text(text = "Hover Brain Recommendation") },
       text = {
         androidx.compose.material3.Text(
           text =
-            "This song was dynamically added by RishFlow Brain based on your listening patterns, the current song's genre, and your library's vibes.",
+            "This song was dynamically added by Hover Brain based on your listening patterns, the current song's genre, and your library's vibes.",
         )
       },
       confirmButton = {

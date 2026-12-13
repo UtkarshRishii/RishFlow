@@ -1,21 +1,22 @@
 <div align="center">
-  <img src="assets/rishflow-logo.png" alt="RishFlow Logo" width="128" height="128"/>
+  <img src="assets/hover-logo.png" alt="Hover Music Logo" width="128" height="128"/>
 
-  <h1>RishFlow</h1>
+  <h1>Hover Music</h1>
   <p><b>Music, Your Way.</b></p>
-  <p>A modern Android music app by <b>OG RISHI</b> (<a href="mailto:workwithmrrishi@gmail.com">workwithmrrishi@gmail.com</a>) with ad-free streaming, synced lyrics, offline playback, and an intuitive user experience.</p>
+  <p>A modern Android music app by <b>OG RISHI</b> (<a href="mailto:workwithmrrishi@gmail.com">workwithmrrishi@gmail.com</a>) with Spotify-style Firebase Auth, ad-free streaming, synced lyrics, offline playback, and an intuitive user experience.</p>
 
   <br/>
-  <img src="assets/banner.png" alt="RishFlow Showcase Banner"/>
+  <img src="assets/banner.png" alt="Hover Music Showcase Banner"/>
 </div>
 
 ---
 
 ## Overview
 
-**RishFlow** delivers a seamless, premium listening experience by leveraging YouTube Music's vast library — without the ads. It adds powerful extras including offline downloads, real-time synchronized lyrics, and environment-aware music recognition.
+**Hover Music** (short name: **Hover**) delivers a seamless, premium listening experience backed by Firebase Authentication (Google Sign-In, Email/Password, Mandatory Phone OTP) and Cloud Firestore alongside YouTube Music playback — without ads.
 
-- **App Name**: RishFlow
+- **App Name**: Hover Music (Short Name: Hover)
+- **Package ID**: `com.ogrishi.hovermusic` (Firebase Project: `hovermusic`)
 - **Tagline**: Music, Your Way.
 - **Developer & Customizer**: OG RISHI ([workwithmrrishi@gmail.com](mailto:workwithmrrishi@gmail.com))
 

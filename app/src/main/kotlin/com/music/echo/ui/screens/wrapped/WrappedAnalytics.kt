@@ -533,7 +533,7 @@ object WrappedAnalytics {
     countryName: String?,
   ): ListeningPlaceProfile {
     val genreText = topGenres.joinToString(" ") { it.name.lowercase() }
-    val regionLabel = countryName?.takeIf { it.isNotBlank() } ?: "RishFlow Global Rotation"
+    val regionLabel = countryName?.takeIf { it.isNotBlank() } ?: "Hover Music Global Rotation"
 
     val (placeName, vibeTagline, description, atmosphere) =
       when {
@@ -602,7 +602,7 @@ object WrappedAnalytics {
       matchedSignals = signals,
       atmosphere = atmosphere,
       provenanceNote =
-        "RishFlow does not track GPS history — destination matched from your genres, peak hours, and $regionLabel setting.",
+        "Hover Music does not track GPS history — destination matched from your genres, peak hours, and $regionLabel setting.",
     )
   }
 
@@ -647,7 +647,7 @@ object WrappedAnalytics {
       title = title,
       subtitle = subtitle,
       editionLabel = "${yearLabel.uppercase()} COLLECTOR'S EDITION",
-      authorLabel = authorName?.takeIf { it.isNotBlank() } ?: "You & RishFlow",
+      authorLabel = authorName?.takeIf { it.isNotBlank() } ?: "You & Hover Music",
       chapterCount = activeMonthsCount.coerceAtLeast(1),
       pageCount = uniqueSongsCount.coerceAtLeast(1),
       blurb =

@@ -44,6 +44,7 @@ import echo.music.iad1tya.ui.utils.backToMain
 import echo.music.iad1tya.utils.rememberPreference
 import echo.music.iad1tya.viewmodels.AccountSettingsViewModel
 import echo.music.iad1tya.viewmodels.HomeViewModel
+import kotlinx.coroutines.launch
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -80,6 +81,15 @@ fun AccountSettingsScreen(
   val accountSettingsViewModel: AccountSettingsViewModel = hiltViewModel()
   val accountName by homeViewModel.accountName.collectAsState()
   val accountImageUrl by homeViewModel.accountImageUrl.collectAsState()
+
+  val hoverAuthRepository = remember {
+    dagger.hilt.android.EntryPointAccessors.fromApplication(
+      context.applicationContext,
+      com.music.echo.auth.HoverAuthEntryPoint::class.java,
+    ).hoverAuthRepository()
+  }
+  val hoverSessionState by hoverAuthRepository.sessionState.collectAsState()
+  val coroutineScope = rememberCoroutineScope()
 
   val cloudEntryPoint = remember {
     dagger.hilt.android.EntryPointAccessors.fromApplication(
@@ -127,6 +137,63 @@ fun AccountSettingsScreen(
           .padding(horizontal = 16.dp),
     ) {
       Spacer(modifier = Modifier.height(16.dp))
+
+      val hoverProfile =
+        (hoverSessionState as? com.music.echo.auth.HoverAuthSessionState.Authenticated)?.profile
+      if (hoverProfile != null) {
+        Material3SettingsGroup(
+          scrollState = scrollState,
+          title = "Hover Account (Firebase)",
+          items =
+            listOf(
+              Material3SettingsItem(
+                icon = painterResource(R.drawable.person),
+                title = { Text("@${hoverProfile.username}") },
+                description = {
+                  val details =
+                    buildList {
+                      if (hoverProfile.email.isNotBlank()) add(hoverProfile.email)
+                      if (hoverProfile.phoneNumber.isNotBlank()) {
+                        add("${hoverProfile.phoneNumber} • OTP Verified")
+                      }
+                    }.joinToString(" • ")
+                  Text(details.ifBlank { "Verified Hover Account" })
+                },
+                trailingContent = {
+                  Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                  ) {
+                    Text(
+                      text = hoverProfile.authProvider.uppercase(),
+                      style = MaterialTheme.typography.labelSmall,
+                      fontWeight = FontWeight.Bold,
+                      color = MaterialTheme.colorScheme.onPrimaryContainer,
+                      modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                  }
+                },
+              ),
+              Material3SettingsItem(
+                icon = painterResource(R.drawable.logout),
+                title = {
+                  Text(
+                    text = "Sign out of Hover Music",
+                    color = MaterialTheme.colorScheme.error,
+                    fontWeight = FontWeight.SemiBold,
+                  )
+                },
+                description = { Text("Return to start login screen") },
+                onClick = {
+                  coroutineScope.launch {
+                    hoverAuthRepository.signOut()
+                  }
+                },
+              ),
+            ),
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+      }
 
       val savedAccounts =
         try {

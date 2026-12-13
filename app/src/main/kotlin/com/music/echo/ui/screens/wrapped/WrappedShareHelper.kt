@@ -126,7 +126,7 @@ object WrappedShareHelper {
               put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
               put(
                 MediaStore.MediaColumns.RELATIVE_PATH,
-                Environment.DIRECTORY_PICTURES + "/RishFlow",
+                Environment.DIRECTORY_PICTURES + "/Hover Music",
               )
               put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
@@ -152,7 +152,7 @@ object WrappedShareHelper {
   ): Boolean {
     val uri =
       withContext(Dispatchers.IO) {
-        cacheUri(context, roundCorners(card, card.width * 0.045f), "rishflow_wrapped_sticker")
+        cacheUri(context, roundCorners(card, card.width * 0.045f), "hover_wrapped_sticker")
       }
     val intent =
       Intent("com.instagram.share.ADD_TO_STORY").apply {
@@ -179,9 +179,9 @@ object WrappedShareHelper {
     shareImage(
       context = context,
       bitmap = bitmap,
-      fileName = "rishflow_wrapped_${data.yearLabel}",
+      fileName = "hover_wrapped_${data.yearLabel}",
       caption =
-        "My ${data.yearLabel} Wrapped on RishFlow\n" +
+        "My ${data.yearLabel} Wrapped on Hover Music\n" +
           "Top song: ${data.topSong?.title ?: "-"}\n" +
           "Top artist: ${data.topArtist?.title ?: "-"}",
     )
@@ -202,7 +202,7 @@ object WrappedShareHelper {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
       }
     context.startActivity(
-      Intent.createChooser(intent, "Share RishFlow Wrapped").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+      Intent.createChooser(intent, "Share Hover Wrapped").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
   }
 

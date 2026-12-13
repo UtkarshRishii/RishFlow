@@ -14,16 +14,20 @@ enum class AppIconType(val value: Int) {
   AURORA_MIST(23),
   MINIMAL_MONO(24),
   SUNSET_GOLD(25),
+  HOVER_WAVE(26),
+  HOVER_HEADPHONES(27),
 }
 
 object IconUtils {
   private val aliasComponents =
     mapOf(
       AppIconType.DEFAULT to "echo.music.iad1tya.MainActivityAlias",
+      AppIconType.HOVER_WAVE to "echo.music.iad1tya.MainActivityWave",
+      AppIconType.VINYL_NOIR to "echo.music.iad1tya.MainActivityVinyl",
+      AppIconType.HOVER_HEADPHONES to "echo.music.iad1tya.MainActivityHeadphones",
       AppIconType.APPLE_STYLE to "echo.music.iad1tya.MainActivityApple",
       AppIconType.DISCO to "echo.music.iad1tya.MainActivityDisco",
       AppIconType.NEON_GLASS to "echo.music.iad1tya.MainActivityNeonGlass",
-      AppIconType.VINYL_NOIR to "echo.music.iad1tya.MainActivityVinyl",
       AppIconType.AURORA_MIST to "echo.music.iad1tya.MainActivityAurora",
       AppIconType.MINIMAL_MONO to "echo.music.iad1tya.MainActivityMono",
       AppIconType.SUNSET_GOLD to "echo.music.iad1tya.MainActivitySunset",

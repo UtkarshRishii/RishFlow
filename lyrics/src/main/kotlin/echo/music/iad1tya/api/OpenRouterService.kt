@@ -72,7 +72,7 @@ object OpenRouterService {
           addHeader("anthropic-version", ANTHROPIC_VERSION)
         } else {
           addHeader("HTTP-Referer", "https://github.com/utkarshrishii")
-          addHeader("X-Title", "RishFlow")
+          addHeader("X-Title", "Hover Music")
         }
       }
       .addHeader("Content-Type", "application/json")

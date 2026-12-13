@@ -12,16 +12,18 @@ class IconUtilsTest {
     val names = AppIconType.entries.map { it.name }.toSet()
 
     assertTrue(names.contains("DEFAULT"))
+    assertTrue(names.contains("HOVER_WAVE"))
+    assertTrue(names.contains("VINYL_NOIR"))
+    assertTrue(names.contains("HOVER_HEADPHONES"))
     assertTrue(names.contains("APPLE_STYLE"))
     assertTrue(names.contains("DISCO"))
     assertTrue(names.contains("NEON_GLASS"))
-    assertTrue(names.contains("VINYL_NOIR"))
     assertTrue(names.contains("AURORA_MIST"))
     assertTrue(names.contains("MINIMAL_MONO"))
     assertTrue(names.contains("SUNSET_GOLD"))
     assertTrue(names.contains("STATIC"))
 
-    assertEquals(9, AppIconType.entries.size)
+    assertEquals(11, AppIconType.entries.size)
 
     val removed =
       listOf(

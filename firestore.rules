@@ -1,0 +1,132 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model (Hover Music - Project: hovermusic)
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (must match request.auth.uid)
+    // Fields:
+    //   - uid: string (required, immutable, matches auth uid)
+    //   - username: string (required, 3..24 chars [A-Za-z0-9_])
+    //   - usernameLower: string (required, lowercase username)
+    //   - displayName: string (optional, 0..64 chars)
+    //   - email: string (optional, 0..160 chars)
+    //   - phoneNumber: string (optional, E.164 or empty, 0..24 chars)
+    //   - phoneVerified: bool (required)
+    //   - photoUrl: string (optional, 0..512 chars)
+    //   - authProvider: string (required, in ['google', 'email', 'phone', 'multi'])
+    //   - role: string (required, must remain 'listener')
+    //   - createdAt: int (required, immutable millis)
+    //   - updatedAt: int (required, millis)
+    //
+    // Collection: usernames (no PII - lookup index only)
+    // Document ID: {usernameLower}
+    // Fields:
+    //   - uid: string (required, immutable)
+    //   - username: string (required, 3..24 chars)
+    //   - createdAt: int (required, immutable millis)
+    //
+    // Subcollection: users/{userId}/preferences/{docId}
+    // Private user settings sync documents scoped strictly to owner.
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function isValidUsername(u) {
+      return u is string && u.size() >= 3 && u.size() <= 24 && u.matches("^[A-Za-z0-9_]+$");
+    }
+
+    function isValidOptionalEmail(email) {
+      return !( 'email' in request.resource.data ) ||
+             (email is string && (email.size() == 0 || (email.size() <= 160 && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"))));
+    }
+
+    function isValidOptionalPhone(phone) {
+      return !( 'phoneNumber' in request.resource.data ) ||
+             (phone is string && (phone.size() == 0 || (phone.size() <= 24 && phone.matches("^\\+[1-9][0-9]{6,15}$"))));
+    }
+
+    function isValidOptionalUrl(url) {
+      return !( 'photoUrl' in request.resource.data ) ||
+             (url is string && (url.size() == 0 || (url.size() <= 512 && (url.matches("^https://.*") || url.matches("^http://.*")))));
+    }
+
+    function isValidUserData(data, userId) {
+      return hasOnlyAllowedFields([
+               'uid', 'username', 'usernameLower', 'displayName',
+               'email', 'phoneNumber', 'phoneVerified', 'photoUrl',
+               'authProvider', 'role', 'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'uid', 'username', 'usernameLower', 'phoneVerified',
+               'authProvider', 'role', 'createdAt', 'updatedAt'
+             ]) &&
+             data.uid == userId &&
+             isValidUsername(data.username) &&
+             data.usernameLower is string &&
+             data.usernameLower == data.username.lower() &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 64)) &&
+             isValidOptionalEmail(data.email) &&
+             isValidOptionalPhone(data.phoneNumber) &&
+             data.phoneVerified is bool &&
+             isValidOptionalUrl(data.photoUrl) &&
+             data.authProvider in ['google', 'email', 'phone', 'multi'] &&
+             data.role == 'listener' &&
+             data.createdAt is int && data.createdAt > 0 &&
+             data.updatedAt is int && data.updatedAt >= data.createdAt;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUserData(request.resource.data, userId);
+      allow update: if isOwner(userId) &&
+                       isValidUserData(request.resource.data, userId) &&
+                       request.resource.data.uid == resource.data.uid &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       request.resource.data.role == resource.data.role;
+      allow delete: if isOwner(userId);
+
+      match /preferences/{docId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    match /usernames/{usernameLower} {
+      // Single-document lookup allowed for authenticated users to check availability;
+      // list is explicitly disabled to prevent user enumeration.
+      allow get: if isAuthenticated();
+      allow list: if false;
+      allow create: if isAuthenticated() &&
+                       hasOnlyAllowedFields(['uid', 'username', 'createdAt']) &&
+                       hasRequiredFields(['uid', 'username', 'createdAt']) &&
+                       request.resource.data.uid == request.auth.uid &&
+                       isValidUsername(request.resource.data.username) &&
+                       usernameLower == request.resource.data.username.lower() &&
+                       request.resource.data.createdAt is int &&
+                       request.resource.data.createdAt > 0;
+      allow update: if false;
+      allow delete: if isAuthenticated() && resource.data.uid == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

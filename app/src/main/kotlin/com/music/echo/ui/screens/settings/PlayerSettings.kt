@@ -1533,10 +1533,10 @@ fun PlayerSettings(
           ),
           Material3SettingsItem(
             icon = painterResource(R.drawable.cast_tv),
-            title = { Text("RishFlow Connect (LAN Sync)") },
+            title = { Text("Hover Connect (LAN Sync)") },
             description = {
               Text(
-                "Discover RishFlow Desktop on your Wi-Fi for playback handoff, remote control, and podcast sync",
+                "Discover Hover Desktop on your Wi-Fi for playback handoff, remote control, and podcast sync",
               )
             },
             trailingContent = {
