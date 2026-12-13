@@ -536,9 +536,8 @@ class HoverAuthRepository @Inject constructor(
       }
 
       cacheProfileLocally(profile)
-      val authed = HoverAuthSessionState.Authenticated(profile)
-      _sessionState.value = authed
-      authed
+      _sessionState.value = HoverAuthSessionState.Authenticated(profile)
+      profile
     }.mapErrorMessage()
 
   suspend fun updateUsername(desiredUsername: String): Result<HoverUserProfile> =
