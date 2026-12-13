@@ -244,6 +244,9 @@ fun HoverAuthScreen(
             uiState = uiState,
             onUsernameChange = viewModel::updateUsername,
             onEmailChange = viewModel::updateEmail,
+            onPasswordChange = viewModel::updatePassword,
+            onCountryCodeChange = viewModel::updateCountryCode,
+            onPhoneChange = viewModel::updatePhoneLocal,
             onFinishSetup = viewModel::finishUsernameSetup,
             onSignOut = viewModel::signOutAndReset,
           )
@@ -852,9 +855,17 @@ private fun AppleAuthCompleteProfileStep(
   uiState: HoverAuthUiState,
   onUsernameChange: (String) -> Unit,
   onEmailChange: (String) -> Unit,
+  onPasswordChange: (String) -> Unit,
+  onCountryCodeChange: (String) -> Unit,
+  onPhoneChange: (String) -> Unit,
   onFinishSetup: () -> Unit,
   onSignOut: () -> Unit,
 ) {
+  var passwordVisible by remember { mutableStateOf(false) }
+  val needsEmail = uiState.email.isNotBlank() || "email_address" in uiState.missingFields
+  val needsPassword = "password" in uiState.missingFields
+  val needsPhone = "phone_number" in uiState.missingFields
+
   Column(
     modifier =
       Modifier.fillMaxSize()
@@ -880,7 +891,12 @@ private fun AppleAuthCompleteProfileStep(
     Spacer(modifier = Modifier.height(10.dp))
 
     Text(
-      text = "Choose a unique Hover @username to finish setting up your profile.",
+      text =
+        if (needsPhone || needsPassword) {
+          "Complete your Hover profile details to verify and finish setting up your account."
+        } else {
+          "Choose a unique Hover @username to finish setting up your profile."
+        },
       fontSize = 14.sp,
       color = AppleLabelSecondary,
     )
@@ -902,16 +918,76 @@ private fun AppleAuthCompleteProfileStep(
         onValueChange = onUsernameChange,
         placeholder = "Username (e.g. rishi_og)",
         leadingIcon = { Icon(Icons.Rounded.AlternateEmail, contentDescription = null) },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
       )
-      if (uiState.email.isNotBlank()) {
+      if (needsEmail) {
         AppleHairlineDivider()
         AppleGroupedTextField(
           value = uiState.email,
           onValueChange = onEmailChange,
-          placeholder = "Email",
+          placeholder = "Email address",
           leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null) },
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+          keyboardOptions =
+            KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
         )
+      }
+      if (needsPassword) {
+        AppleHairlineDivider()
+        AppleGroupedTextField(
+          value = uiState.password,
+          onValueChange = onPasswordChange,
+          placeholder = "Create password (6+ chars)",
+          leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
+          trailingIcon = {
+            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+              Icon(
+                imageVector =
+                  if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                contentDescription = null,
+                tint = AppleLabelSecondary,
+              )
+            }
+          },
+          visualTransformation =
+            if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+          keyboardOptions =
+            KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+        )
+      }
+    }
+
+    if (needsPhone) {
+      Spacer(modifier = Modifier.height(14.dp))
+      CountryCodeStrip(
+        countryCode = uiState.countryCode,
+        onCountryCodeChange = onCountryCodeChange,
+      )
+      Spacer(modifier = Modifier.height(10.dp))
+      Row(
+        modifier =
+          Modifier.fillMaxWidth()
+            .hoverFrostedGlass(shape = RoundedCornerShape(18.dp), elevated = true),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Box(modifier = Modifier.width(86.dp)) {
+          AppleGroupedTextField(
+            value = uiState.countryCode,
+            onValueChange = onCountryCodeChange,
+            placeholder = "+91",
+            keyboardOptions =
+              KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
+          )
+        }
+        Box(modifier = Modifier.width(0.5.dp).height(34.dp).background(AppleHairline))
+        Box(modifier = Modifier.weight(1f)) {
+          AppleGroupedTextField(
+            value = uiState.phoneLocal,
+            onValueChange = onPhoneChange,
+            placeholder = "Mobile number",
+            keyboardOptions =
+              KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
+          )
+        }
       }
     }
 
@@ -936,7 +1012,7 @@ private fun AppleAuthCompleteProfileStep(
         )
       } else {
         Text(
-          text = "Enter Hover Music",
+          text = if (needsPhone) "Continue & Verify Phone" else "Enter Hover Music",
           fontWeight = FontWeight.SemiBold,
           fontSize = 16.sp,
         )

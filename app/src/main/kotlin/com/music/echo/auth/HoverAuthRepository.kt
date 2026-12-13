@@ -70,6 +70,8 @@ sealed interface HoverAuthFlowOutcome {
     val provider: String,
     val existingEmail: String = "",
     val existingUsername: String = "",
+    val existingPhone: String = "",
+    val missingFields: Set<String> = setOf("username"),
   ) : HoverAuthFlowOutcome
 }
 
@@ -212,16 +214,20 @@ class HoverAuthRepository @Inject constructor(
       pendingSignIn = null
 
       if (created.status == SignUp.Status.COMPLETE) {
-        Clerk.user?.let { _sessionState.value = evaluateUser(it) }
-        return@runCatching HoverAuthFlowOutcome.Authenticated
+        return@runCatching activateSignUpAndAuthenticate(created)
       }
 
-      val prepared = created.sendEmailCode().requireSuccess("Failed to send verification code.")
-      pendingSignUp = prepared
-      HoverAuthFlowOutcome.NeedsOtp(
-        mode = HoverOtpMode.SIGNUP_EMAIL,
-        destinationLabel = cleanEmail,
-      )
+      val unverified = created.unverifiedFields.map { it.lowercase() }
+      if ("email_address" in unverified || created.missingFields.isEmpty()) {
+        val prepared = created.sendEmailCode().requireSuccess("Failed to send verification code.")
+        pendingSignUp = prepared
+        return@runCatching HoverAuthFlowOutcome.NeedsOtp(
+          mode = HoverOtpMode.SIGNUP_EMAIL,
+          destinationLabel = cleanEmail,
+        )
+      }
+
+      resolveSignUpState(created)
     }
 
   suspend fun signInWithEmailPassword(
@@ -321,20 +327,34 @@ class HoverAuthRepository @Inject constructor(
           signInErr.contains("no account") ||
           signInErr.contains("identifier")
       if (!notFound) {
+        if (signInErr.contains("unsupported country code") || signInErr.contains("country code")) {
+          throw IllegalStateException(
+            "SMS for this country code isn't enabled in your auth project yet. Enable this country's SMS region in your dashboard, or sign in with Google or Email.",
+          )
+        }
         signInAttempt.requireSuccess("Unable to send verification code.")
       }
 
-      val created =
-        Clerk.auth.signUp {
-          phone = phoneE164
-        }.requireSuccess("Unable to register this phone number.")
+      val createdResult = Clerk.auth.signUp { phone = phoneE164 }
+      if (createdResult is ClerkResult.Failure) {
+        val rawErr =
+          (createdResult.error?.firstMessage()
+              ?: createdResult.shortErrorMessageOrNull()
+              ?: createdResult.errorMessage)
+            .lowercase()
+        if (rawErr.contains("unsupported country code") || rawErr.contains("country code")) {
+          throw IllegalStateException(
+            "SMS for this country code isn't enabled in your auth project yet. Enable this country's SMS region in your dashboard, or sign in with Google or Email.",
+          )
+        }
+      }
+      val created = createdResult.requireSuccess("Unable to register this phone number.")
 
       pendingSignUp = created
       pendingSignIn = null
 
       if (created.status == SignUp.Status.COMPLETE) {
-        Clerk.user?.let { _sessionState.value = evaluateUser(it) }
-        return@runCatching HoverAuthFlowOutcome.Authenticated
+        return@runCatching activateSignUpAndAuthenticate(created)
       }
 
       val prepared = created.sendPhoneCode().requireSuccess("Failed to send SMS verification code.")
@@ -444,16 +464,67 @@ class HoverAuthRepository @Inject constructor(
       }
     }
 
-  private suspend fun resolveSignUpState(signUp: SignUp): HoverAuthFlowOutcome {
-    if (signUp.status == SignUp.Status.COMPLETE) {
-      pendingSignUp = null
-      Clerk.user?.let { _sessionState.value = evaluateUser(it) }
-      return HoverAuthFlowOutcome.Authenticated
+  private suspend fun activateSignUpAndAuthenticate(signUp: SignUp): HoverAuthFlowOutcome {
+    pendingSignUp = null
+    if (Clerk.user == null) {
+      signUp.createdSessionId?.let { sessionId ->
+        runCatching { Clerk.auth.setActive(sessionId = sessionId) }
+      }
     }
+    val signedInUser = Clerk.user ?: Clerk.userFlow.first { it != null }
+    signedInUser?.let { _sessionState.value = evaluateUser(it) }
+    return HoverAuthFlowOutcome.Authenticated
+  }
+
+  private suspend fun resolveSignUpState(
+    signUp: SignUp,
+    defaultProvider: String? = null,
+  ): HoverAuthFlowOutcome {
+    if (signUp.status == SignUp.Status.COMPLETE) {
+      return activateSignUpAndAuthenticate(signUp)
+    }
+
+    val missing = signUp.missingFields.map { it.lowercase() }.toSet()
+    val unverified = signUp.unverifiedFields.map { it.lowercase() }.toSet()
+    val provider = defaultProvider ?: if (!signUp.phoneNumber.isNullOrBlank()) "phone" else "email"
+
+    if ("email_address" in unverified && !signUp.emailAddress.isNullOrBlank()) {
+      val prepared = signUp.sendEmailCode().requireSuccess("Failed to send email verification code.")
+      pendingSignUp = prepared
+      return HoverAuthFlowOutcome.NeedsOtp(
+        mode = HoverOtpMode.SIGNUP_EMAIL,
+        destinationLabel = signUp.emailAddress.orEmpty(),
+      )
+    }
+
+    if ("phone_number" in unverified && !signUp.phoneNumber.isNullOrBlank()) {
+      val preparedResult = signUp.sendPhoneCode()
+      if (preparedResult is ClerkResult.Failure) {
+        val rawErr =
+          (preparedResult.error?.firstMessage()
+              ?: preparedResult.shortErrorMessageOrNull()
+              ?: preparedResult.errorMessage)
+            .lowercase()
+        if (rawErr.contains("unsupported country code") || rawErr.contains("country code")) {
+          throw IllegalStateException(
+            "SMS for this country code isn't enabled in your auth project yet. Enable this country's SMS region in your dashboard, or use an allowed country.",
+          )
+        }
+      }
+      val prepared = preparedResult.requireSuccess("Failed to send SMS verification code.")
+      pendingSignUp = prepared
+      return HoverAuthFlowOutcome.NeedsOtp(
+        mode = HoverOtpMode.SIGNUP_PHONE,
+        destinationLabel = signUp.phoneNumber.orEmpty(),
+      )
+    }
+
     return HoverAuthFlowOutcome.NeedsUsername(
-      provider = if (!signUp.phoneNumber.isNullOrBlank()) "phone" else "email",
+      provider = provider,
       existingEmail = signUp.emailAddress.orEmpty(),
       existingUsername = signUp.username.orEmpty(),
+      existingPhone = signUp.phoneNumber.orEmpty(),
+      missingFields = if (missing.isEmpty()) setOf("username") else missing,
     )
   }
 
@@ -472,16 +543,7 @@ class HoverAuthRepository @Inject constructor(
         is OAuthResult.Outcome.SignUp -> {
           pendingSignUp = outcome.signUp
           pendingSignIn = null
-          if (outcome.signUp.status == SignUp.Status.COMPLETE) {
-            Clerk.user?.let { _sessionState.value = evaluateUser(it) }
-            HoverAuthFlowOutcome.Authenticated
-          } else {
-            HoverAuthFlowOutcome.NeedsUsername(
-              provider = "google",
-              existingEmail = outcome.signUp.emailAddress.orEmpty(),
-              existingUsername = outcome.signUp.username.orEmpty(),
-            )
-          }
+          resolveSignUpState(outcome.signUp, defaultProvider = "google")
         }
         OAuthResult.Outcome.Empty -> {
           val user = Clerk.user
@@ -493,6 +555,8 @@ class HoverAuthRepository @Inject constructor(
                 provider = evaluated.provider,
                 existingEmail = evaluated.existingEmail,
                 existingUsername = evaluated.existingUsername,
+                existingPhone = evaluated.existingPhone,
+                missingFields = setOf("username"),
               )
             } else {
               HoverAuthFlowOutcome.Authenticated
@@ -537,48 +601,114 @@ class HoverAuthRepository @Inject constructor(
 
   suspend fun completeUsernameSetup(
     desiredUsername: String,
-    @Suppress("UNUSED_PARAMETER") emailOverride: String? = null,
-  ): Result<HoverUserProfile> =
+    emailOverride: String? = null,
+    passwordOverride: String? = null,
+    phoneE164Override: String? = null,
+  ): Result<HoverAuthFlowOutcome> =
     runCatching {
       val cleanUsername = desiredUsername.trim()
-      require(HoverAuthValidators.isValidUsername(cleanUsername)) {
-        "Username must be 3-24 characters (letters, numbers, _)."
-      }
+      val cleanEmail = emailOverride?.trim()?.takeIf { it.isNotBlank() }
+      val cleanPassword = passwordOverride?.takeIf { it.isNotBlank() }
+      val cleanPhone = phoneE164Override?.trim()?.takeIf { it.isNotBlank() }
 
       val activeUser = Clerk.user
       if (activeUser != null) {
+        require(HoverAuthValidators.isValidUsername(cleanUsername)) {
+          "Username must be 3-24 characters (letters, numbers, _)."
+        }
         val updatedUser =
           activeUser.update(User.UpdateParams(username = cleanUsername))
             .requireSuccess("Unable to save username. Try another handle.")
         val evaluated = evaluateUser(updatedUser)
         _sessionState.value = evaluated
-        return@runCatching (evaluated as? HoverAuthSessionState.Authenticated)?.profile
-          ?: throw IllegalStateException("Profile update incomplete.")
+        if (evaluated !is HoverAuthSessionState.Authenticated) {
+          throw IllegalStateException("Profile update incomplete.")
+        }
+        return@runCatching HoverAuthFlowOutcome.Authenticated
       }
 
       val su = pendingSignUp ?: Clerk.auth.currentSignUp
         ?: throw IllegalStateException("Sign-up session missing. Please sign in again.")
-      val updatedSignUp =
-        su.update(SignUp.SignUpUpdateParams.Standard(username = cleanUsername))
-          .requireSuccess("Unable to set username. Try another handle.")
-      pendingSignUp = updatedSignUp
 
-      if (updatedSignUp.status != SignUp.Status.COMPLETE) {
-        throw IllegalStateException("Additional verification is required to complete setup.")
+      val missing = su.missingFields.map { it.lowercase() }.toSet()
+      if ("username" in missing || cleanUsername.isNotBlank()) {
+        require(HoverAuthValidators.isValidUsername(cleanUsername)) {
+          "Username must be 3-24 characters (letters, numbers, _)."
+        }
+      }
+      if ("email_address" in missing && su.emailAddress.isNullOrBlank()) {
+        require(HoverAuthValidators.isValidEmail(cleanEmail.orEmpty())) {
+          "Please enter a valid email address to continue."
+        }
+      }
+      if ("password" in missing) {
+        require(HoverAuthValidators.isStrongPassword(cleanPassword.orEmpty())) {
+          "Please create a password (at least 6 characters) to continue."
+        }
+      }
+      if ("phone_number" in missing && su.phoneNumber.isNullOrBlank()) {
+        require(HoverAuthValidators.isValidPhoneE164(cleanPhone.orEmpty())) {
+          "Please enter a valid mobile number with country code to continue."
+        }
       }
 
-      pendingSignUp = null
-      val signedInUser =
-        Clerk.user
-          ?: Clerk.userFlow.first { it != null }
-      val evaluated = evaluateUser(signedInUser!!)
+      val usernameParam = cleanUsername.takeIf { it.isNotBlank() && it != su.username }
+      val emailParam = cleanEmail.takeIf { !it.isNullOrBlank() && it != su.emailAddress }
+      val passwordParam = cleanPassword
+      val phoneParam = cleanPhone.takeIf { !it.isNullOrBlank() && it != su.phoneNumber }
+
+      val nextSignUp =
+        if (
+          usernameParam == null &&
+          emailParam == null &&
+          passwordParam == null &&
+          phoneParam == null
+        ) {
+          su
+        } else {
+          val updateResult =
+            su.update(
+              SignUp.SignUpUpdateParams.Standard(
+                emailAddress = emailParam,
+                password = passwordParam,
+                username = usernameParam,
+                phoneNumber = phoneParam,
+              ),
+            )
+          if (updateResult is ClerkResult.Failure) {
+            val rawErr =
+              (updateResult.error?.firstMessage()
+                  ?: updateResult.shortErrorMessageOrNull()
+                  ?: updateResult.errorMessage)
+                .lowercase()
+            if (rawErr.contains("unsupported country code") || rawErr.contains("country code")) {
+              throw IllegalStateException(
+                "SMS for this country code isn't enabled in your auth project yet. Enable this country's SMS region in your dashboard, or disable mandatory Phone Number under Sign-up settings.",
+              )
+            }
+          }
+          updateResult.requireSuccess("Unable to update your profile.")
+        }
+
+      pendingSignUp = nextSignUp
+      resolveSignUpState(nextSignUp)
+    }
+
+  suspend fun updateUsername(desiredUsername: String): Result<HoverUserProfile> =
+    runCatching {
+      val cleanUsername = desiredUsername.trim()
+      require(HoverAuthValidators.isValidUsername(cleanUsername)) {
+        "Username must be 3-24 characters (letters, numbers, _)."
+      }
+      val activeUser = Clerk.user ?: throw IllegalStateException("Please sign in again.")
+      val updatedUser =
+        activeUser.update(User.UpdateParams(username = cleanUsername))
+          .requireSuccess("Unable to save username. Try another handle.")
+      val evaluated = evaluateUser(updatedUser)
       _sessionState.value = evaluated
       (evaluated as? HoverAuthSessionState.Authenticated)?.profile
         ?: throw IllegalStateException("Profile update incomplete.")
     }
-
-  suspend fun updateUsername(desiredUsername: String): Result<HoverUserProfile> =
-    completeUsernameSetup(desiredUsername)
 
   suspend fun signOut() {
     pendingSignIn = null

@@ -39,6 +39,7 @@ data class HoverAuthUiState(
   val errorMessage: String? = null,
   val infoMessage: String? = null,
   val activeProvider: String = "email",
+  val missingFields: Set<String> = setOf("username"),
 )
 
 @HiltViewModel
@@ -66,6 +67,7 @@ class HoverAuthViewModel @Inject constructor(
                 activeProvider = session.provider,
                 email = cur.email.ifBlank { session.existingEmail },
                 username = cur.username.ifBlank { session.existingUsername },
+                missingFields = setOf("username"),
                 isBusy = false,
               )
             }
@@ -294,18 +296,45 @@ class HoverAuthViewModel @Inject constructor(
 
   fun finishUsernameSetup() {
     val cur = _uiState.value
-    if (!HoverAuthValidators.isValidUsername(cur.username)) {
+    val needsUsername = "username" in cur.missingFields || cur.missingFields.isEmpty()
+    val needsPassword = "password" in cur.missingFields
+    val needsPhone = "phone_number" in cur.missingFields
+    val needsEmail = "email_address" in cur.missingFields
+
+    if (needsUsername && !HoverAuthValidators.isValidUsername(cur.username)) {
       _uiState.update { it.copy(errorMessage = "Username must be 3-24 characters (letters, numbers, _).") }
       return
     }
+    if (needsEmail && !HoverAuthValidators.isValidEmail(cur.email)) {
+      _uiState.update { it.copy(errorMessage = "Please enter a valid email address.") }
+      return
+    }
+    if (needsPassword && !HoverAuthValidators.isStrongPassword(cur.password)) {
+      _uiState.update { it.copy(errorMessage = "Password must be at least 6 characters.") }
+      return
+    }
+    val phoneE164 =
+      if (needsPhone) {
+        val formatted = HoverAuthValidators.formatPhoneE164(cur.countryCode, cur.phoneLocal)
+        if (!HoverAuthValidators.isValidPhoneE164(formatted)) {
+          _uiState.update { it.copy(errorMessage = "Please enter a valid mobile number (e.g. 9876543210).") }
+          return
+        }
+        formatted
+      } else {
+        null
+      }
+
     _uiState.update { it.copy(isBusy = true, errorMessage = null) }
     viewModelScope.launch {
       repository
-        .completeUsernameSetup(cur.username, cur.email)
-        .onSuccess {
-          countdownJob?.cancel()
-          _uiState.update { it.copy(isBusy = false) }
-        }
+        .completeUsernameSetup(
+          desiredUsername = cur.username,
+          emailOverride = cur.email,
+          passwordOverride = cur.password.takeIf { needsPassword },
+          phoneE164Override = phoneE164,
+        )
+        .onSuccess { outcome -> handleFlowOutcome(outcome, provider = cur.activeProvider) }
         .onFailure { err ->
           _uiState.update { it.copy(isBusy = false, errorMessage = err.message) }
         }
@@ -342,14 +371,23 @@ class HoverAuthViewModel @Inject constructor(
       }
       is HoverAuthFlowOutcome.NeedsUsername -> {
         countdownJob?.cancel()
+        val missingLabels =
+          buildList {
+            if ("username" in outcome.missingFields) add("@username")
+            if ("email_address" in outcome.missingFields) add("email")
+            if ("phone_number" in outcome.missingFields) add("mobile number")
+            if ("password" in outcome.missingFields) add("password")
+          }.ifEmpty { listOf("@username") }
         _uiState.update {
           it.copy(
             isBusy = false,
             activeProvider = outcome.provider,
             email = it.email.ifBlank { outcome.existingEmail },
             username = it.username.ifBlank { outcome.existingUsername },
+            phoneLocal = it.phoneLocal.ifBlank { outcome.existingPhone },
+            missingFields = outcome.missingFields,
             step = HoverAuthStep.COMPLETE_PROFILE,
-            infoMessage = "Choose your Hover @username to enter Hover Music.",
+            infoMessage = "Complete ${missingLabels.joinToString(", ")} to finish setting up your account.",
           )
         }
       }
