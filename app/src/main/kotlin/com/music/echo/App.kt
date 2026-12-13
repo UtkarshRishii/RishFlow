@@ -115,10 +115,14 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
     }
 
     AppContextHolder.initialize(this)
-    com.clerk.api.Clerk.initialize(
-      context = this,
-      publishableKey = "pk_test_YXB0LWdvcGhlci0yNTE0LmNsZXJrLmFjY291bnRzLmRldiQ",
-    )
+    runCatching {
+      com.clerk.api.Clerk.initialize(
+        context = this,
+        publishableKey = "pk_test_YXB0LWdvcGhlci0yNTE0LmNsZXJrLmFjY291bnRzLmRldiQ",
+      )
+    }.onFailure { err ->
+      Timber.w(err, "Clerk initialization deferred or unavailable in current runtime")
+    }
     NewEpisodesWorker.schedule(this)
     echo.music.iad1tya.utils.cipher.CipherDeobfuscator.initialize(this)
     echo.music.iad1tya.utils.YTPlayerUtils.initialize()
