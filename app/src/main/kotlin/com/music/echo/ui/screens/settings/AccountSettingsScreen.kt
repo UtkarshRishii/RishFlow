@@ -143,7 +143,7 @@ fun AccountSettingsScreen(
       if (hoverProfile != null) {
         Material3SettingsGroup(
           scrollState = scrollState,
-          title = "Hover Account (Firebase)",
+          title = "Hover Account",
           items =
             listOf(
               Material3SettingsItem(

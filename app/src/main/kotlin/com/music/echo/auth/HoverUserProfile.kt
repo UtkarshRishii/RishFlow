@@ -57,47 +57,7 @@ data class HoverUserProfile(
   val role: String = "listener",
   val createdAt: Long = System.currentTimeMillis(),
   val updatedAt: Long = System.currentTimeMillis(),
-) {
-  fun toFirestoreMap(): Map<String, Any> =
-    mapOf(
-      "uid" to uid,
-      "username" to username,
-      "usernameLower" to username.lowercase(),
-      "displayName" to displayName,
-      "email" to email,
-      "phoneNumber" to phoneNumber,
-      "phoneVerified" to phoneVerified,
-      "photoUrl" to photoUrl,
-      "authProvider" to authProvider,
-      "role" to role,
-      "createdAt" to createdAt,
-      "updatedAt" to updatedAt,
-    )
-
-  companion object {
-    fun fromMap(uid: String, data: Map<String, Any?>?): HoverUserProfile? {
-      if (data == null) return null
-      val username = (data["username"] as? String).orEmpty()
-      val phoneNumber = (data["phoneNumber"] as? String).orEmpty()
-      val phoneVerified = (data["phoneVerified"] as? Boolean) ?: false
-      return HoverUserProfile(
-        uid = (data["uid"] as? String)?.ifBlank { uid } ?: uid,
-        username = username,
-        usernameLower = (data["usernameLower"] as? String)?.ifBlank { username.lowercase() }
-          ?: username.lowercase(),
-        displayName = (data["displayName"] as? String).orEmpty().ifBlank { username },
-        email = (data["email"] as? String).orEmpty(),
-        phoneNumber = phoneNumber,
-        phoneVerified = phoneVerified,
-        photoUrl = (data["photoUrl"] as? String).orEmpty(),
-        authProvider = (data["authProvider"] as? String).orEmpty().ifBlank { "email" },
-        role = (data["role"] as? String).orEmpty().ifBlank { "listener" },
-        createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis(),
-        updatedAt = (data["updatedAt"] as? Number)?.toLong() ?: System.currentTimeMillis(),
-      )
-    }
-  }
-}
+)
 
 sealed interface HoverAuthSessionState {
   data object Loading : HoverAuthSessionState

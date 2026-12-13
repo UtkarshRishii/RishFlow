@@ -153,7 +153,7 @@ fun SettingsScreen(
     searchLower.isBlank() || terms.any { it.lowercase().contains(searchLower) }
 
   val accountItems = buildList {
-    if (matches(accountText, accountDesc, "firebase", "google", "phone", "otp", "youtube")) {
+    if (matches(accountText, accountDesc, "google", "phone", "otp", "youtube", "account")) {
       add(
         Material3SettingsItem(
           isHighlighted = (highlightKey == accountText),

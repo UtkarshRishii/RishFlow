@@ -2,53 +2,76 @@ package com.music.echo.auth
 
 import android.app.Activity
 import android.content.Context
-import androidx.credentials.CredentialManager
-import androidx.credentials.GetCredentialRequest
-import androidx.credentials.exceptions.NoCredentialException
 import androidx.datastore.preferences.core.edit
-import com.google.android.gms.tasks.Task
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import com.google.firebase.FirebaseApp
-import com.google.firebase.FirebaseException
-import com.google.firebase.auth.AuthResult
-import com.google.firebase.auth.EmailAuthProvider
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseAuthException
-import com.google.firebase.auth.FirebaseAuthUserCollisionException
-import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.GoogleAuthProvider
-import com.google.firebase.auth.OAuthProvider
-import com.google.firebase.auth.PhoneAuthCredential
-import com.google.firebase.auth.PhoneAuthOptions
-import com.google.firebase.auth.PhoneAuthProvider
-import com.google.firebase.auth.UserProfileChangeRequest
-import com.google.firebase.firestore.FirebaseFirestore
+import com.clerk.api.Clerk
+import com.clerk.api.network.model.error.ClerkErrorResponse
+import com.clerk.api.network.model.error.firstMessage
+import com.clerk.api.network.model.verification.Verification
+import com.clerk.api.network.serialization.ClerkResult
+import com.clerk.api.network.serialization.errorMessage
+import com.clerk.api.network.serialization.shortErrorMessageOrNull
+import com.clerk.api.signin.SignIn
+import com.clerk.api.signin.attemptFirstFactor
+import com.clerk.api.signin.attemptSecondFactor
+import com.clerk.api.signin.resetPassword
+import com.clerk.api.signin.sendEmailCode
+import com.clerk.api.signin.sendMfaEmailCode
+import com.clerk.api.signin.sendMfaPhoneCode
+import com.clerk.api.signin.sendPhoneCode
+import com.clerk.api.signup.SignUp
+import com.clerk.api.signup.attemptVerification
+import com.clerk.api.signup.sendEmailCode
+import com.clerk.api.signup.sendPhoneCode
+import com.clerk.api.signup.update
+import com.clerk.api.sso.OAuthProvider
+import com.clerk.api.sso.OAuthResult
+import com.clerk.api.user.User
+import com.clerk.api.user.update
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import echo.music.iad1tya.utils.dataStore
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import timber.log.Timber
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface HoverAuthEntryPoint {
   fun hoverAuthRepository(): HoverAuthRepository
+}
+
+enum class HoverOtpMode {
+  SIGNUP_EMAIL,
+  SIGNUP_PHONE,
+  SIGNIN_EMAIL_FIRST,
+  SIGNIN_PHONE_FIRST,
+  SIGNIN_SECOND_EMAIL,
+  SIGNIN_SECOND_PHONE,
+}
+
+sealed interface HoverAuthFlowOutcome {
+  data object Authenticated : HoverAuthFlowOutcome
+
+  data class NeedsOtp(
+    val mode: HoverOtpMode,
+    val destinationLabel: String,
+  ) : HoverAuthFlowOutcome
+
+  data class NeedsUsername(
+    val provider: String,
+    val existingEmail: String = "",
+    val existingUsername: String = "",
+  ) : HoverAuthFlowOutcome
 }
 
 @Singleton
@@ -57,600 +80,504 @@ class HoverAuthRepository @Inject constructor(
 ) {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-  private val firebaseAuth: FirebaseAuth? by lazy {
-    runCatching {
-      if (FirebaseApp.getApps(context).isEmpty()) {
-        FirebaseApp.initializeApp(context)
-      }
-      FirebaseAuth.getInstance()
-    }.getOrElse {
-      Timber.w(it, "FirebaseAuth unavailable")
-      null
-    }
-  }
-
-  private val firestore: FirebaseFirestore? by lazy {
-    runCatching {
-      if (FirebaseApp.getApps(context).isEmpty()) {
-        FirebaseApp.initializeApp(context)
-      }
-      FirebaseFirestore.getInstance()
-    }.getOrElse {
-      Timber.w(it, "FirebaseFirestore unavailable")
-      null
-    }
-  }
-
   private val _sessionState = MutableStateFlow<HoverAuthSessionState>(HoverAuthSessionState.Loading)
   val sessionState: StateFlow<HoverAuthSessionState> = _sessionState.asStateFlow()
 
+  private var pendingSignIn: SignIn? = null
+  private var pendingSignUp: SignUp? = null
+  private var resetSignIn: SignIn? = null
+
   init {
-    scope.launch { refreshSession() }
-  }
-
-  suspend fun refreshSession() {
-    val auth = firebaseAuth
-    val user = auth?.currentUser
-    if (user == null) {
-      _sessionState.value = HoverAuthSessionState.Unauthenticated
-      return
-    }
-
-    // Fast path from local DataStore cache so verified returning listeners enter smoothly
-    val prefs = context.dataStore.data.first()
-    val cachedCompleted = prefs[HoverAuthPreferences.AuthCompletedKey] == true
-    val cachedUid = prefs[HoverAuthPreferences.UidKey]
-    val cachedUsername = prefs[HoverAuthPreferences.UsernameKey].orEmpty()
-    val cachedPhone = prefs[HoverAuthPreferences.PhoneKey].orEmpty()
-
-    if (cachedCompleted && cachedUid == user.uid && cachedUsername.isNotBlank()) {
-      _sessionState.value =
-        HoverAuthSessionState.Authenticated(
-          HoverUserProfile(
-            uid = user.uid,
-            username = cachedUsername,
-            displayName = prefs[HoverAuthPreferences.DisplayNameKey].orEmpty().ifBlank { cachedUsername },
-            email = prefs[HoverAuthPreferences.EmailKey].orEmpty().ifBlank { user.email.orEmpty() },
-            phoneNumber = cachedPhone,
-            phoneVerified = cachedPhone.isNotBlank(),
-            photoUrl = prefs[HoverAuthPreferences.PhotoUrlKey].orEmpty(),
-            authProvider = prefs[HoverAuthPreferences.AuthProviderKey].orEmpty().ifBlank { "multi" },
-          ),
-        )
-    }
-
-    // Background authoritative check against Firestore
-    val resolved = evaluateUserCompletionState(user)
-    _sessionState.value = resolved
-  }
-
-  private suspend fun evaluateUserCompletionState(user: FirebaseUser): HoverAuthSessionState {
-    val db = firestore
-    val remoteProfile =
-      if (db != null) {
-        runCatching {
-          val doc = db.collection("users").document(user.uid).get().awaitResult()
-          if (doc.exists()) HoverUserProfile.fromMap(user.uid, doc.data) else null
-        }.getOrNull()
-      } else null
-
-    val providerIds = user.providerData.map { it.providerId }
-    val providerId = inferPrimaryProvider(user, remoteProfile?.authProvider)
-    if (providerId == "email" && !user.isEmailVerified) {
-      runCatching { user.reload().awaitResult() }
-    }
-
-    val hasVerifiedPhone =
-      (remoteProfile?.phoneVerified == true && remoteProfile.phoneNumber.isNotBlank()) ||
-        !user.phoneNumber.isNullOrBlank()
-    val hasGoogle = "google.com" in providerIds
-    val hasVerifiedEmail = user.isEmailVerified
-    val isIdentityVerified = hasVerifiedPhone || hasGoogle || hasVerifiedEmail
-
-    val resolvedUsername = remoteProfile?.username.orEmpty()
-    val resolvedPhone = remoteProfile?.phoneNumber.orEmpty().ifBlank { user.phoneNumber.orEmpty() }
-
-    if (isIdentityVerified && resolvedUsername.isNotBlank()) {
-      val completeProfile =
-        (remoteProfile
-          ?: HoverUserProfile(
-            uid = user.uid,
-            username = resolvedUsername,
-            displayName = user.displayName.orEmpty().ifBlank { resolvedUsername },
-            email = user.email.orEmpty(),
-            phoneNumber = resolvedPhone,
-            phoneVerified = hasVerifiedPhone,
-            photoUrl = user.photoUrl?.toString().orEmpty(),
-            authProvider = providerId,
-          ))
-          .copy(phoneVerified = hasVerifiedPhone, phoneNumber = resolvedPhone)
-      cacheProfileLocally(completeProfile)
-      return HoverAuthSessionState.Authenticated(completeProfile)
-    }
-
-    return HoverAuthSessionState.NeedsCompletion(
-      uid = user.uid,
-      provider = providerId,
-      existingEmail = remoteProfile?.email.orEmpty().ifBlank { user.email.orEmpty() },
-      existingDisplayName = remoteProfile?.displayName.orEmpty().ifBlank { user.displayName.orEmpty() },
-      existingPhotoUrl = user.photoUrl?.toString().orEmpty(),
-      existingPhone = resolvedPhone,
-      existingUsername = resolvedUsername,
-      phoneVerified = hasVerifiedPhone,
-      emailVerified = hasVerifiedEmail,
-    )
-  }
-
-  suspend fun isUsernameAvailable(username: String, currentUid: String? = null): Result<Boolean> =
-    runCatching {
-      val clean = HoverAuthValidators.normalizeUsername(username)
-      require(HoverAuthValidators.isValidUsername(clean)) {
-        "Username must be 3-24 characters (letters, numbers, underscores)."
+    scope.launch {
+      // Optimistic cached session while network/client initializes so returning listeners enter smoothly
+      val prefs = context.dataStore.data.first()
+      val cachedCompleted = prefs[HoverAuthPreferences.AuthCompletedKey] == true
+      val cachedUid = prefs[HoverAuthPreferences.UidKey].orEmpty()
+      val cachedUsername = prefs[HoverAuthPreferences.UsernameKey].orEmpty()
+      if (cachedCompleted && cachedUid.isNotBlank() && cachedUsername.isNotBlank()) {
+        _sessionState.value =
+          HoverAuthSessionState.Authenticated(
+            HoverUserProfile(
+              uid = cachedUid,
+              username = cachedUsername,
+              displayName = prefs[HoverAuthPreferences.DisplayNameKey].orEmpty().ifBlank { cachedUsername },
+              email = prefs[HoverAuthPreferences.EmailKey].orEmpty(),
+              phoneNumber = prefs[HoverAuthPreferences.PhoneKey].orEmpty(),
+              phoneVerified = prefs[HoverAuthPreferences.PhoneKey].orEmpty().isNotBlank(),
+              photoUrl = prefs[HoverAuthPreferences.PhotoUrlKey].orEmpty(),
+              authProvider = prefs[HoverAuthPreferences.AuthProviderKey].orEmpty().ifBlank { "email" },
+            ),
+          )
       }
-      val db = firestore ?: return@runCatching true
-      val doc = db.collection("usernames").document(clean).get().awaitResult()
-      if (!doc.exists()) return@runCatching true
-      val ownerUid = doc.getString("uid")
-      ownerUid == null || ownerUid == currentUid
+
+      combine(Clerk.isInitialized, Clerk.userFlow, Clerk.initializationError) { initialized, user, initErr ->
+        Triple(initialized, user, initErr)
+      }.collect { (initialized, user, initErr) ->
+        when {
+          user != null -> {
+            val resolved = evaluateUser(user)
+            _sessionState.value = resolved
+          }
+          !initialized && initErr == null -> {
+            // Preserve optimistic cached state while Clerk finishes hydrating
+          }
+          else -> {
+            // If initialization failed completely while offline and cached profile exists, keep access;
+            // if Clerk initialized cleanly with no user, require sign in.
+            val current = _sessionState.value
+            if (initialized || current !is HoverAuthSessionState.Authenticated) {
+              _sessionState.value = HoverAuthSessionState.Unauthenticated
+            }
+          }
+        }
+      }
     }
+  }
+
+  private suspend fun evaluateUser(user: User): HoverAuthSessionState {
+    val email = user.primaryEmailAddress?.emailAddress
+      ?: user.emailAddresses.firstOrNull()?.emailAddress
+      ?: ""
+    val phone = user.primaryPhoneNumber?.phoneNumber
+      ?: user.phoneNumbers.firstOrNull()?.phoneNumber
+      ?: ""
+    val phoneVerified =
+      user.primaryPhoneNumber?.verification?.status == Verification.Status.VERIFIED ||
+        user.phoneNumbers.any { it.verification?.status == Verification.Status.VERIFIED }
+    val emailVerified =
+      user.primaryEmailAddress?.verification?.status == Verification.Status.VERIFIED ||
+        user.emailAddresses.any { it.verification?.status == Verification.Status.VERIFIED }
+
+    val provider = inferProvider(user)
+    val rawUsername = user.username.orEmpty().trim()
+    if (rawUsername.isBlank()) {
+      return HoverAuthSessionState.NeedsCompletion(
+        uid = user.id,
+        provider = provider,
+        existingEmail = email,
+        existingDisplayName = listOfNotNull(user.firstName, user.lastName).joinToString(" ").trim(),
+        existingPhotoUrl = user.imageUrl,
+        existingPhone = phone,
+        existingUsername = "",
+        phoneVerified = phoneVerified,
+        emailVerified = emailVerified,
+      )
+    }
+
+    val displayName =
+      listOfNotNull(user.firstName, user.lastName).joinToString(" ").trim().ifBlank { rawUsername }
+    val profile =
+      HoverUserProfile(
+        uid = user.id,
+        username = rawUsername,
+        usernameLower = rawUsername.lowercase(),
+        displayName = displayName,
+        email = email,
+        phoneNumber = phone,
+        phoneVerified = phoneVerified,
+        photoUrl = user.imageUrl,
+        authProvider = provider,
+        createdAt = user.createdAt ?: System.currentTimeMillis(),
+        updatedAt = user.updatedAt,
+      )
+    cacheProfileLocally(profile)
+    return HoverAuthSessionState.Authenticated(profile)
+  }
 
   suspend fun signUpWithEmailPassword(
     email: String,
     password: String,
     username: String,
-  ): Result<FirebaseUser> =
+  ): Result<HoverAuthFlowOutcome> =
     runCatching {
-      val auth = requireNotNull(firebaseAuth) { "Firebase Auth is not initialized." }
       val cleanEmail = email.trim()
       val cleanUsername = username.trim()
-      require(HoverAuthValidators.isValidEmail(cleanEmail)) { "Please enter a valid email address." }
-      require(HoverAuthValidators.isStrongPassword(password)) { "Password must be at least 6 characters." }
       require(HoverAuthValidators.isValidUsername(cleanUsername)) {
-        "Username must be 3-24 characters (letters, numbers, underscores)."
+        "Username must be 3-24 characters (letters, numbers, _)."
+      }
+      require(HoverAuthValidators.isValidEmail(cleanEmail)) {
+        "Please enter a valid email address."
+      }
+      require(HoverAuthValidators.isStrongPassword(password)) {
+        "Password must be at least 6 characters."
       }
 
-      val result = auth.createUserWithEmailAndPassword(cleanEmail, password).awaitResult()
-      val user = requireNotNull(result.user) { "Account creation failed. Please try again." }
+      val created =
+        Clerk.auth.signUp {
+          this.email = cleanEmail
+          this.password = password
+          this.username = cleanUsername
+        }.requireSuccess("Unable to create account.")
 
-      // Now authenticated: verify username is free before reserving/linking
-      val available = isUsernameAvailable(cleanUsername, currentUid = user.uid).getOrDefault(true)
-      if (!available) {
-        runCatching { user.delete().awaitResult() }
-        throw IllegalStateException("That username is already taken. Try another one.")
+      pendingSignUp = created
+      pendingSignIn = null
+
+      if (created.status == SignUp.Status.COMPLETE) {
+        Clerk.user?.let { _sessionState.value = evaluateUser(it) }
+        return@runCatching HoverAuthFlowOutcome.Authenticated
       }
 
-      runCatching {
-        user.updateProfile(
-          UserProfileChangeRequest.Builder().setDisplayName(cleanUsername).build(),
-        ).awaitResult()
-      }
-
-      user.sendEmailVerification().awaitResult()
-
-      _sessionState.value =
-        HoverAuthSessionState.NeedsCompletion(
-          uid = user.uid,
-          provider = "email",
-          existingEmail = cleanEmail,
-          existingDisplayName = cleanUsername,
-          existingUsername = cleanUsername,
-          phoneVerified = false,
-          emailVerified = user.isEmailVerified,
-        )
-      user
-    }.mapErrorMessage()
-
-  suspend fun resendEmailVerification(): Result<Unit> =
-    runCatching {
-      val auth = requireNotNull(firebaseAuth) { "Firebase Auth is not initialized." }
-      val user = requireNotNull(auth.currentUser) { "You must be signed in first." }
-      user.sendEmailVerification().awaitResult()
-      Unit
-    }.mapErrorMessage()
-
-  suspend fun checkEmailVerifiedAndComplete(
-    desiredUsername: String,
-  ): Result<HoverUserProfile> =
-    runCatching {
-      val auth = requireNotNull(firebaseAuth) { "Firebase Auth is not initialized." }
-      val user = requireNotNull(auth.currentUser) { "You must be signed in first." }
-      user.reload().awaitResult()
-      val refreshedUser = auth.currentUser ?: user
-      require(refreshedUser.isEmailVerified) {
-        "Email not verified yet. Open the verification link sent to ${refreshedUser.email.orEmpty()}, then tap Continue."
-      }
-      completeUsernameSetupInternal(
-        user = refreshedUser,
-        desiredUsername = desiredUsername.ifBlank { refreshedUser.displayName.orEmpty() },
-        emailOverride = refreshedUser.email,
+      val prepared = created.sendEmailCode().requireSuccess("Failed to send verification code.")
+      pendingSignUp = prepared
+      HoverAuthFlowOutcome.NeedsOtp(
+        mode = HoverOtpMode.SIGNUP_EMAIL,
+        destinationLabel = cleanEmail,
       )
-    }.mapErrorMessage()
+    }
 
-  suspend fun signInWithEmailPassword(email: String, password: String): Result<HoverAuthSessionState> =
+  suspend fun signInWithEmailPassword(
+    identifier: String,
+    password: String,
+  ): Result<HoverAuthFlowOutcome> =
     runCatching {
-      val auth = requireNotNull(firebaseAuth) { "Firebase Auth is not initialized." }
-      val cleanEmail = email.trim()
-      require(HoverAuthValidators.isValidEmail(cleanEmail)) { "Please enter a valid email address." }
+      val cleanIdentifier = identifier.trim()
+      require(cleanIdentifier.isNotBlank()) { "Please enter your email or username." }
       require(password.isNotEmpty()) { "Please enter your password." }
 
-      val result = auth.signInWithEmailAndPassword(cleanEmail, password).awaitResult()
-      val user = requireNotNull(result.user) { "Sign in failed." }
-      val evaluated = evaluateUserCompletionState(user)
-      _sessionState.value = evaluated
-      evaluated
-    }.mapErrorMessage()
+      val signIn =
+        Clerk.auth.signInWithPassword {
+          this.identifier = cleanIdentifier
+          this.password = password
+        }.requireSuccess("Invalid email/username or password.")
 
-  suspend fun sendPasswordReset(email: String): Result<Unit> =
-    runCatching {
-      val auth = requireNotNull(firebaseAuth) { "Firebase Auth is not initialized." }
-      val cleanEmail = email.trim()
-      require(HoverAuthValidators.isValidEmail(cleanEmail)) { "Enter a valid email address first." }
-      auth.sendPasswordResetEmail(cleanEmail).awaitResult()
-      Unit
-    }.mapErrorMessage()
-
-  suspend fun signInWithGoogle(activity: Activity): Result<HoverAuthSessionState> =
-    runCatching {
-      val auth = requireNotNull(firebaseAuth) { "Firebase Auth is not initialized." }
-      val webClientIdRes =
-        context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
-      val webClientId = if (webClientIdRes != 0) context.getString(webClientIdRes) else ""
-
-      val user: FirebaseUser =
-        if (webClientId.isNotBlank()) {
-          try {
-            val credentialManager = CredentialManager.create(activity)
-            val googleIdOption =
-              GetGoogleIdOption.Builder()
-                .setFilterByAuthorizedAccounts(false)
-                .setServerClientId(webClientId)
-                .setAutoSelectEnabled(false)
-                .build()
-            val request =
-              GetCredentialRequest.Builder().addCredentialOption(googleIdOption).build()
-            val response = credentialManager.getCredential(activity, request)
-            val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(response.credential.data)
-            val firebaseCred = GoogleAuthProvider.getCredential(googleIdTokenCredential.idToken, null)
-            val authResult = auth.signInWithCredential(firebaseCred).awaitResult()
-            requireNotNull(authResult.user)
-          } catch (noCred: NoCredentialException) {
-            signInWithGoogleWebOAuth(activity, auth)
-          }
-        } else {
-          signInWithGoogleWebOAuth(activity, auth)
-        }
-
-      val evaluated = evaluateUserCompletionState(user)
-      _sessionState.value = evaluated
-      evaluated
-    }.mapErrorMessage()
-
-  private suspend fun signInWithGoogleWebOAuth(activity: Activity, auth: FirebaseAuth): FirebaseUser {
-    val provider = OAuthProvider.newBuilder("google.com").build()
-    val pending = auth.pendingAuthResult
-    val result: AuthResult =
-      if (pending != null) {
-        pending.awaitResult()
-      } else {
-        auth.startActivityForSignInWithProvider(activity, provider).awaitResult()
-      }
-    return requireNotNull(result.user) { "Google sign-in did not return an account." }
-  }
-
-  fun startPhoneNumberVerification(
-    activity: Activity,
-    phoneE164: String,
-    forceResendToken: PhoneAuthProvider.ForceResendingToken?,
-    callbacks: PhoneAuthProvider.OnVerificationStateChangedCallbacks,
-  ) {
-    val auth = firebaseAuth
-    if (auth == null) {
-      callbacks.onVerificationFailed(FirebaseException("Firebase Auth is not configured."))
-      return
+      pendingSignIn = signIn
+      pendingSignUp = null
+      resolveSignInState(signIn, fallbackLabel = cleanIdentifier)
     }
-    val builder =
-      PhoneAuthOptions.newBuilder(auth)
-        .setPhoneNumber(phoneE164)
-        .setTimeout(60L, TimeUnit.SECONDS)
-        .setActivity(activity)
-        .setCallbacks(callbacks)
-    if (forceResendToken != null) {
-      builder.setForceResendingToken(forceResendToken)
-    }
-    PhoneAuthProvider.verifyPhoneNumber(builder.build())
-  }
 
-  suspend fun verifyOtpAndComplete(
-    verificationId: String?,
-    smsCode: String?,
-    autoCredential: PhoneAuthCredential?,
-    desiredUsername: String,
-    emailOverride: String? = null,
-    passwordToLink: String? = null,
-    providerHint: String = "phone",
-  ): Result<HoverAuthSessionState> =
-    runCatching {
-      val auth = requireNotNull(firebaseAuth) { "Firebase Auth is not initialized." }
-      val credential =
-        autoCredential
-          ?: PhoneAuthProvider.getCredential(
-            requireNotNull(verificationId) { "Missing verification ID. Request OTP again." },
-            requireNotNull(smsCode) { "Enter the 6-digit OTP." }.trim(),
-          )
-
-      val existingUser = auth.currentUser
-      val signedInUser: FirebaseUser =
-        if (existingUser != null) {
-          // Link mandatory OTP phone verification to the current Google / Email user
-          try {
-            val linked = existingUser.linkWithCredential(credential).awaitResult()
-            linked.user ?: existingUser
-          } catch (e: FirebaseAuthUserCollisionException) {
-            if (e.errorCode == "ERROR_PROVIDER_ALREADY_LINKED" || e.errorCode == "ERROR_CREDENTIAL_ALREADY_IN_USE") {
-              if (!existingUser.phoneNumber.isNullOrBlank()) {
-                existingUser.updatePhoneNumber(credential).awaitResult()
-                existingUser
-              } else {
-                throw IllegalStateException("This phone number is already linked to another Hover Music account.")
-              }
-            } else {
-              throw e
-            }
-          }
-        } else {
-          val authResult = auth.signInWithCredential(credential).awaitResult()
-          requireNotNull(authResult.user) { "OTP verification succeeded but user was null." }
-        }
-
-      // If this OTP completed an Email + Password sign-up, link Email/Password AFTER OTP succeeds
-      // so zero half-created unverified accounts are left behind.
-      val cleanEmail = emailOverride?.trim().orEmpty()
-      val cleanPass = passwordToLink.orEmpty()
-      if (cleanEmail.isNotBlank() && cleanPass.isNotBlank() && "password" !in signedInUser.providerData.map { it.providerId }) {
-        val emailCred = EmailAuthProvider.getCredential(cleanEmail, cleanPass)
-        try {
-          signedInUser.linkWithCredential(emailCred).awaitResult()
-        } catch (collision: FirebaseAuthUserCollisionException) {
-          throw IllegalStateException("This email is already used by another account. Try Sign in instead.", collision)
-        }
+  private suspend fun resolveSignInState(
+    signIn: SignIn,
+    fallbackLabel: String,
+  ): HoverAuthFlowOutcome {
+    return when (signIn.status) {
+      SignIn.Status.COMPLETE -> {
+        pendingSignIn = null
+        Clerk.user?.let { _sessionState.value = evaluateUser(it) }
+        HoverAuthFlowOutcome.Authenticated
       }
-
-      // Check Firestore for existing user profile first (returning Phone user!)
-      val db = firestore
-      val existingRemote =
-        if (db != null) {
-          runCatching {
-            val snap = db.collection("users").document(signedInUser.uid).get().awaitResult()
-            if (snap.exists()) HoverUserProfile.fromMap(signedInUser.uid, snap.data) else null
-          }.getOrNull()
-        } else null
-
-      val candidateUsername = existingRemote?.username?.takeIf { it.isNotBlank() } ?: desiredUsername.trim()
-      if (candidateUsername.isBlank()) {
-        val pending =
-          HoverAuthSessionState.NeedsCompletion(
-            uid = signedInUser.uid,
-            existingEmail =
-              emailOverride?.trim()?.takeIf { it.isNotBlank() }
-                ?: signedInUser.email.orEmpty().ifBlank { existingRemote?.email.orEmpty() },
-            existingUsername = "",
-            phoneVerified = true,
-            provider = inferPrimaryProvider(signedInUser, providerHint),
-          )
-        _sessionState.value = pending
-        return@runCatching pending
-      }
-
-      require(HoverAuthValidators.isValidUsername(candidateUsername)) {
-        "Please choose a username (3-24 letters, numbers, or _)."
-      }
-      val finalUsername = candidateUsername
-
-      val usernameOk = isUsernameAvailable(finalUsername, currentUid = signedInUser.uid).getOrDefault(true)
-      require(usernameOk) { "Username @$finalUsername is already taken. Choose another." }
-
-      val now = System.currentTimeMillis()
-      val resolvedPhone = signedInUser.phoneNumber.orEmpty().ifBlank { existingRemote?.phoneNumber.orEmpty() }
-      val resolvedEmail =
-        emailOverride?.trim()?.takeIf { it.isNotBlank() }
-          ?: signedInUser.email.orEmpty().ifBlank { existingRemote?.email.orEmpty() }
-      val resolvedProvider =
-        if (existingRemote != null && existingRemote.authProvider != providerHint) "multi"
-        else inferPrimaryProvider(signedInUser, providerHint)
-
-      if (signedInUser.displayName.isNullOrBlank()) {
-        runCatching {
-          signedInUser.updateProfile(
-            UserProfileChangeRequest.Builder().setDisplayName(finalUsername).build(),
-          ).awaitResult()
-        }
-      }
-
-      val profile =
-        HoverUserProfile(
-          uid = signedInUser.uid,
-          username = finalUsername,
-          usernameLower = HoverAuthValidators.normalizeUsername(finalUsername),
-          displayName = signedInUser.displayName.orEmpty().ifBlank { finalUsername },
-          email = resolvedEmail,
-          phoneNumber = resolvedPhone,
-          phoneVerified = true,
-          photoUrl = signedInUser.photoUrl?.toString().orEmpty().ifBlank { existingRemote?.photoUrl.orEmpty() },
-          authProvider = resolvedProvider,
-          role = existingRemote?.role?.ifBlank { "listener" } ?: "listener",
-          createdAt = existingRemote?.createdAt ?: now,
-          updatedAt = now,
+      SignIn.Status.NEEDS_FIRST_FACTOR -> {
+        val prepared = signIn.sendEmailCode().requireSuccess("Verification code required to continue.")
+        pendingSignIn = prepared
+        HoverAuthFlowOutcome.NeedsOtp(
+          mode = HoverOtpMode.SIGNIN_EMAIL_FIRST,
+          destinationLabel = signIn.identifier ?: fallbackLabel,
         )
-
-      if (db != null) {
-        val unameDocRef = db.collection("usernames").document(profile.usernameLower)
-        val unameSnap = runCatching { unameDocRef.get().awaitResult() }.getOrNull()
-        if (unameSnap == null || !unameSnap.exists()) {
-          unameDocRef
-            .set(
-              mapOf(
-                "uid" to profile.uid,
-                "username" to profile.username,
-                "createdAt" to (existingRemote?.createdAt ?: now),
-              ),
-            )
-            .awaitResult()
+      }
+      SignIn.Status.NEEDS_SECOND_FACTOR,
+      SignIn.Status.NEEDS_CLIENT_TRUST -> {
+        val emailAttempt = signIn.sendMfaEmailCode()
+        if (emailAttempt is ClerkResult.Success) {
+          pendingSignIn = emailAttempt.value
+          HoverAuthFlowOutcome.NeedsOtp(
+            mode = HoverOtpMode.SIGNIN_SECOND_EMAIL,
+            destinationLabel = signIn.identifier ?: fallbackLabel,
+          )
+        } else {
+          val phonePrepared =
+            signIn.sendMfaPhoneCode().requireSuccess("Two-factor verification code required.")
+          pendingSignIn = phonePrepared
+          HoverAuthFlowOutcome.NeedsOtp(
+            mode = HoverOtpMode.SIGNIN_SECOND_PHONE,
+            destinationLabel = signIn.identifier ?: fallbackLabel,
+          )
         }
-        db.collection("users").document(profile.uid).set(profile.toFirestoreMap()).awaitResult()
+      }
+      else -> throw IllegalStateException("Please complete sign-in verification to continue.")
+    }
+  }
+
+  suspend fun requestPhoneOtp(phoneE164: String): Result<HoverAuthFlowOutcome> =
+    runCatching {
+      require(HoverAuthValidators.isValidPhoneE164(phoneE164)) {
+        "Please enter a valid mobile number with country code."
       }
 
-      cacheProfileLocally(profile)
-      val authed = HoverAuthSessionState.Authenticated(profile)
-      _sessionState.value = authed
-      authed
-    }.mapErrorMessage()
+      val signInAttempt = Clerk.auth.signInWithOtp { phone = phoneE164 }
+      if (signInAttempt is ClerkResult.Success) {
+        val signIn = signInAttempt.value
+        pendingSignIn = signIn
+        pendingSignUp = null
+        if (signIn.status == SignIn.Status.COMPLETE) {
+          Clerk.user?.let { _sessionState.value = evaluateUser(it) }
+          return@runCatching HoverAuthFlowOutcome.Authenticated
+        }
+        return@runCatching HoverAuthFlowOutcome.NeedsOtp(
+          mode = HoverOtpMode.SIGNIN_PHONE_FIRST,
+          destinationLabel = phoneE164,
+        )
+      }
+
+      val signInErr = (signInAttempt as? ClerkResult.Failure)?.errorMessage?.lowercase().orEmpty()
+      val notFound =
+        signInErr.contains("couldn't find") ||
+          signInErr.contains("not found") ||
+          signInErr.contains("no account") ||
+          signInErr.contains("identifier")
+      if (!notFound) {
+        signInAttempt.requireSuccess("Unable to send verification code.")
+      }
+
+      val created =
+        Clerk.auth.signUp {
+          phone = phoneE164
+        }.requireSuccess("Unable to register this phone number.")
+
+      pendingSignUp = created
+      pendingSignIn = null
+
+      if (created.status == SignUp.Status.COMPLETE) {
+        Clerk.user?.let { _sessionState.value = evaluateUser(it) }
+        return@runCatching HoverAuthFlowOutcome.Authenticated
+      }
+
+      val prepared = created.sendPhoneCode().requireSuccess("Failed to send SMS verification code.")
+      pendingSignUp = prepared
+      HoverAuthFlowOutcome.NeedsOtp(
+        mode = HoverOtpMode.SIGNUP_PHONE,
+        destinationLabel = phoneE164,
+      )
+    }
+
+  suspend fun resendOtp(mode: HoverOtpMode, destination: String): Result<Unit> =
+    runCatching {
+      when (mode) {
+        HoverOtpMode.SIGNUP_EMAIL -> {
+          val su = pendingSignUp ?: Clerk.auth.currentSignUp
+            ?: throw IllegalStateException("Session expired. Please start again.")
+          pendingSignUp = su.sendEmailCode().requireSuccess("Unable to resend code.")
+        }
+        HoverOtpMode.SIGNUP_PHONE -> {
+          val su = pendingSignUp ?: Clerk.auth.currentSignUp
+            ?: throw IllegalStateException("Session expired. Please start again.")
+          pendingSignUp = su.sendPhoneCode().requireSuccess("Unable to resend SMS code.")
+        }
+        HoverOtpMode.SIGNIN_EMAIL_FIRST -> {
+          val si = pendingSignIn ?: Clerk.auth.currentSignIn
+            ?: throw IllegalStateException("Session expired. Please sign in again.")
+          pendingSignIn = si.sendEmailCode().requireSuccess("Unable to resend code.")
+        }
+        HoverOtpMode.SIGNIN_PHONE_FIRST -> {
+          val si = Clerk.auth.signInWithOtp { phone = destination }.requireSuccess("Unable to resend SMS code.")
+          pendingSignIn = si
+        }
+        HoverOtpMode.SIGNIN_SECOND_EMAIL -> {
+          val si = pendingSignIn ?: Clerk.auth.currentSignIn
+            ?: throw IllegalStateException("Session expired. Please sign in again.")
+          pendingSignIn = si.sendMfaEmailCode().requireSuccess("Unable to resend code.")
+        }
+        HoverOtpMode.SIGNIN_SECOND_PHONE -> {
+          val si = pendingSignIn ?: Clerk.auth.currentSignIn
+            ?: throw IllegalStateException("Session expired. Please sign in again.")
+          pendingSignIn = si.sendMfaPhoneCode().requireSuccess("Unable to resend SMS code.")
+        }
+      }
+      Unit
+    }
+
+  suspend fun verifyOtp(mode: HoverOtpMode, code: String): Result<HoverAuthFlowOutcome> =
+    runCatching {
+      val cleanCode = code.trim()
+      require(HoverAuthValidators.isValidOtp(cleanCode)) { "Enter the 6-digit verification code." }
+
+      when (mode) {
+        HoverOtpMode.SIGNUP_EMAIL -> {
+          val su = pendingSignUp ?: Clerk.auth.currentSignUp
+            ?: throw IllegalStateException("Verification session expired. Request a new code.")
+          val updated =
+            su.attemptVerification(SignUp.AttemptVerificationParams.EmailCode(code = cleanCode))
+              .requireSuccess("Incorrect verification code.")
+          pendingSignUp = updated
+          resolveSignUpState(updated)
+        }
+        HoverOtpMode.SIGNUP_PHONE -> {
+          val su = pendingSignUp ?: Clerk.auth.currentSignUp
+            ?: throw IllegalStateException("Verification session expired. Request a new code.")
+          val updated =
+            su.attemptVerification(SignUp.AttemptVerificationParams.PhoneCode(code = cleanCode))
+              .requireSuccess("Incorrect SMS verification code.")
+          pendingSignUp = updated
+          resolveSignUpState(updated)
+        }
+        HoverOtpMode.SIGNIN_EMAIL_FIRST -> {
+          val si = pendingSignIn ?: Clerk.auth.currentSignIn
+            ?: throw IllegalStateException("Sign-in session expired. Please try again.")
+          val updated =
+            si.attemptFirstFactor(SignIn.AttemptFirstFactorParams.EmailCode(code = cleanCode))
+              .requireSuccess("Incorrect verification code.")
+          pendingSignIn = updated
+          resolveSignInState(updated, si.identifier.orEmpty())
+        }
+        HoverOtpMode.SIGNIN_PHONE_FIRST -> {
+          val si = pendingSignIn ?: Clerk.auth.currentSignIn
+            ?: throw IllegalStateException("Sign-in session expired. Please try again.")
+          val updated =
+            si.attemptFirstFactor(SignIn.AttemptFirstFactorParams.PhoneCode(code = cleanCode))
+              .requireSuccess("Incorrect SMS verification code.")
+          pendingSignIn = updated
+          resolveSignInState(updated, si.identifier.orEmpty())
+        }
+        HoverOtpMode.SIGNIN_SECOND_EMAIL -> {
+          val si = pendingSignIn ?: Clerk.auth.currentSignIn
+            ?: throw IllegalStateException("Sign-in session expired. Please try again.")
+          val updated =
+            si.attemptSecondFactor(SignIn.AttemptSecondFactorParams.EmailCode(code = cleanCode))
+              .requireSuccess("Incorrect verification code.")
+          pendingSignIn = updated
+          resolveSignInState(updated, si.identifier.orEmpty())
+        }
+        HoverOtpMode.SIGNIN_SECOND_PHONE -> {
+          val si = pendingSignIn ?: Clerk.auth.currentSignIn
+            ?: throw IllegalStateException("Sign-in session expired. Please try again.")
+          val updated =
+            si.attemptSecondFactor(SignIn.AttemptSecondFactorParams.PhoneCode(code = cleanCode))
+              .requireSuccess("Incorrect verification code.")
+          pendingSignIn = updated
+          resolveSignInState(updated, si.identifier.orEmpty())
+        }
+      }
+    }
+
+  private suspend fun resolveSignUpState(signUp: SignUp): HoverAuthFlowOutcome {
+    if (signUp.status == SignUp.Status.COMPLETE) {
+      pendingSignUp = null
+      Clerk.user?.let { _sessionState.value = evaluateUser(it) }
+      return HoverAuthFlowOutcome.Authenticated
+    }
+    return HoverAuthFlowOutcome.NeedsUsername(
+      provider = if (!signUp.phoneNumber.isNullOrBlank()) "phone" else "email",
+      existingEmail = signUp.emailAddress.orEmpty(),
+      existingUsername = signUp.username.orEmpty(),
+    )
+  }
+
+  suspend fun signInWithGoogle(@Suppress("UNUSED_PARAMETER") activity: Activity): Result<HoverAuthFlowOutcome> =
+    runCatching {
+      val result =
+        Clerk.auth.signInWithOAuth(OAuthProvider.GOOGLE)
+          .requireSuccess("Google sign-in failed or was cancelled.")
+
+      when (val outcome = result.outcome) {
+        is OAuthResult.Outcome.SignIn -> {
+          pendingSignIn = outcome.signIn
+          pendingSignUp = null
+          resolveSignInState(outcome.signIn, "Google")
+        }
+        is OAuthResult.Outcome.SignUp -> {
+          pendingSignUp = outcome.signUp
+          pendingSignIn = null
+          if (outcome.signUp.status == SignUp.Status.COMPLETE) {
+            Clerk.user?.let { _sessionState.value = evaluateUser(it) }
+            HoverAuthFlowOutcome.Authenticated
+          } else {
+            HoverAuthFlowOutcome.NeedsUsername(
+              provider = "google",
+              existingEmail = outcome.signUp.emailAddress.orEmpty(),
+              existingUsername = outcome.signUp.username.orEmpty(),
+            )
+          }
+        }
+        null -> {
+          val user = Clerk.user
+          if (user != null) {
+            val evaluated = evaluateUser(user)
+            _sessionState.value = evaluated
+            if (evaluated is HoverAuthSessionState.NeedsCompletion) {
+              HoverAuthFlowOutcome.NeedsUsername(
+                provider = evaluated.provider,
+                existingEmail = evaluated.existingEmail,
+                existingUsername = evaluated.existingUsername,
+              )
+            } else {
+              HoverAuthFlowOutcome.Authenticated
+            }
+          } else {
+            throw IllegalStateException("Google sign-in did not complete. Please try again.")
+          }
+        }
+      }
+    }
+
+  suspend fun startPasswordReset(email: String): Result<Unit> =
+    runCatching {
+      val cleanEmail = email.trim()
+      require(HoverAuthValidators.isValidEmail(cleanEmail)) {
+        "Enter a valid email address first."
+      }
+      val signIn =
+        SignIn.create(SignIn.CreateParams.Strategy.ResetPasswordEmailCode(identifier = cleanEmail))
+          .requireSuccess("Unable to start password reset.")
+      resetSignIn = signIn
+      Unit
+    }
+
+  suspend fun completePasswordReset(code: String, newPassword: String): Result<HoverAuthFlowOutcome> =
+    runCatching {
+      val cleanCode = code.trim()
+      require(HoverAuthValidators.isValidOtp(cleanCode)) { "Enter the 6-digit reset code." }
+      require(HoverAuthValidators.isStrongPassword(newPassword)) {
+        "Password must be at least 6 characters."
+      }
+      val si = resetSignIn ?: throw IllegalStateException("Reset session expired. Request a new code.")
+      val verified =
+        si.attemptFirstFactor(SignIn.AttemptFirstFactorParams.ResetPasswordEmailCode(code = cleanCode))
+          .requireSuccess("Invalid reset code.")
+      val completed =
+        verified.resetPassword(newPassword = newPassword, signOutOfOtherSessions = true)
+          .requireSuccess("Unable to update password.")
+      resetSignIn = null
+      resolveSignInState(completed, completed.identifier.orEmpty())
+    }
 
   suspend fun completeUsernameSetup(
     desiredUsername: String,
-    emailOverride: String? = null,
+    @Suppress("UNUSED_PARAMETER") emailOverride: String? = null,
   ): Result<HoverUserProfile> =
     runCatching {
-      val auth = requireNotNull(firebaseAuth) { "Firebase Auth is not initialized." }
-      val user = requireNotNull(auth.currentUser) { "You must be signed in first." }
-      completeUsernameSetupInternal(user, desiredUsername, emailOverride)
-    }.mapErrorMessage()
-
-  private suspend fun completeUsernameSetupInternal(
-    user: FirebaseUser,
-    desiredUsername: String,
-    emailOverride: String?,
-  ): HoverUserProfile {
-    val cleanUsername = desiredUsername.trim()
-    require(HoverAuthValidators.isValidUsername(cleanUsername)) {
-      "Username must be 3-24 characters (letters, numbers, _)."
-    }
-    val available = isUsernameAvailable(cleanUsername, currentUid = user.uid).getOrDefault(true)
-    require(available) { "Username @$cleanUsername is already taken. Try another one." }
-
-    val db = firestore
-    val existingRemote =
-      if (db != null) {
-        runCatching {
-          val snap = db.collection("users").document(user.uid).get().awaitResult()
-          if (snap.exists()) HoverUserProfile.fromMap(user.uid, snap.data) else null
-        }.getOrNull()
-      } else null
-
-    val providerIds = user.providerData.map { it.providerId }
-    val resolvedPhone = user.phoneNumber.orEmpty().ifBlank { existingRemote?.phoneNumber.orEmpty() }
-    val hasVerifiedIdentity =
-      resolvedPhone.isNotBlank() || "google.com" in providerIds || user.isEmailVerified
-    require(hasVerifiedIdentity) {
-      "Please verify your email link or phone number before continuing."
-    }
-
-    val now = System.currentTimeMillis()
-    val profile =
-      HoverUserProfile(
-        uid = user.uid,
-        username = cleanUsername,
-        usernameLower = HoverAuthValidators.normalizeUsername(cleanUsername),
-        displayName = user.displayName.orEmpty().ifBlank { cleanUsername },
-        email =
-          emailOverride?.trim()?.takeIf { it.isNotBlank() }
-            ?: user.email.orEmpty().ifBlank { existingRemote?.email.orEmpty() },
-        phoneNumber = resolvedPhone,
-        phoneVerified = resolvedPhone.isNotBlank(),
-        photoUrl = user.photoUrl?.toString().orEmpty().ifBlank { existingRemote?.photoUrl.orEmpty() },
-        authProvider = inferPrimaryProvider(user, existingRemote?.authProvider),
-        role = existingRemote?.role?.ifBlank { "listener" } ?: "listener",
-        createdAt = existingRemote?.createdAt ?: now,
-        updatedAt = now,
-      )
-
-    if (db != null) {
-      val unameRef = db.collection("usernames").document(profile.usernameLower)
-      val snap = runCatching { unameRef.get().awaitResult() }.getOrNull()
-      if (snap == null || !snap.exists()) {
-        unameRef
-          .set(
-            mapOf(
-              "uid" to profile.uid,
-              "username" to profile.username,
-              "createdAt" to (existingRemote?.createdAt ?: now),
-            ),
-          )
-          .awaitResult()
-      }
-      db.collection("users").document(profile.uid).set(profile.toFirestoreMap()).awaitResult()
-    }
-
-    runCatching {
-      user.updateProfile(
-        UserProfileChangeRequest.Builder().setDisplayName(cleanUsername).build(),
-      ).awaitResult()
-    }
-
-    cacheProfileLocally(profile)
-    _sessionState.value = HoverAuthSessionState.Authenticated(profile)
-    return profile
-  }
-
-  suspend fun updateUsername(desiredUsername: String): Result<HoverUserProfile> =
-    runCatching {
-      val auth = requireNotNull(firebaseAuth) { "Firebase Auth is not initialized." }
-      val user = requireNotNull(auth.currentUser) { "You must be signed in first." }
       val cleanUsername = desiredUsername.trim()
       require(HoverAuthValidators.isValidUsername(cleanUsername)) {
         "Username must be 3-24 characters (letters, numbers, _)."
       }
-      val currentProfile =
-        (_sessionState.value as? HoverAuthSessionState.Authenticated)?.profile
-      val available = isUsernameAvailable(cleanUsername, currentUid = user.uid).getOrDefault(true)
-      require(available) { "Username @$cleanUsername is already taken." }
 
-      val now = System.currentTimeMillis()
-      val newLower = HoverAuthValidators.normalizeUsername(cleanUsername)
-      val db = firestore
-      if (db != null) {
-        db.collection("usernames").document(newLower)
-          .set(
-            mapOf(
-              "uid" to user.uid,
-              "username" to cleanUsername,
-              "createdAt" to (currentProfile?.createdAt ?: now),
-            ),
-          )
-          .awaitResult()
+      val activeUser = Clerk.user
+      if (activeUser != null) {
+        val updatedUser =
+          activeUser.update(User.UpdateParams(username = cleanUsername))
+            .requireSuccess("Unable to save username. Try another handle.")
+        val evaluated = evaluateUser(updatedUser)
+        _sessionState.value = evaluated
+        return@runCatching (evaluated as? HoverAuthSessionState.Authenticated)?.profile
+          ?: throw IllegalStateException("Profile update incomplete.")
       }
 
-      val updated =
-        HoverUserProfile(
-          uid = user.uid,
-          username = cleanUsername,
-          usernameLower = newLower,
-          displayName = cleanUsername,
-          email = currentProfile?.email.orEmpty().ifBlank { user.email.orEmpty() },
-          phoneNumber = currentProfile?.phoneNumber.orEmpty().ifBlank { user.phoneNumber.orEmpty() },
-          phoneVerified = true,
-          photoUrl = currentProfile?.photoUrl.orEmpty().ifBlank { user.photoUrl?.toString().orEmpty() },
-          authProvider = currentProfile?.authProvider ?: inferPrimaryProvider(user),
-          role = currentProfile?.role?.ifBlank { "listener" } ?: "listener",
-          createdAt = currentProfile?.createdAt ?: now,
-          updatedAt = now,
-        )
+      val su = pendingSignUp ?: Clerk.auth.currentSignUp
+        ?: throw IllegalStateException("Sign-up session missing. Please sign in again.")
+      val updatedSignUp =
+        su.update(SignUp.SignUpUpdateParams.Standard(username = cleanUsername))
+          .requireSuccess("Unable to set username. Try another handle.")
+      pendingSignUp = updatedSignUp
 
-      if (db != null) {
-        db.collection("users").document(user.uid).set(updated.toFirestoreMap()).awaitResult()
-      }
-      runCatching {
-        user.updateProfile(
-          UserProfileChangeRequest.Builder().setDisplayName(cleanUsername).build(),
-        ).awaitResult()
+      if (updatedSignUp.status != SignUp.Status.COMPLETE) {
+        throw IllegalStateException("Additional verification is required to complete setup.")
       }
 
-      cacheProfileLocally(updated)
-      _sessionState.value = HoverAuthSessionState.Authenticated(updated)
-      updated
-    }.mapErrorMessage()
+      pendingSignUp = null
+      val signedInUser =
+        Clerk.user
+          ?: Clerk.userFlow.first { it != null }
+      val evaluated = evaluateUser(signedInUser!!)
+      _sessionState.value = evaluated
+      (evaluated as? HoverAuthSessionState.Authenticated)?.profile
+        ?: throw IllegalStateException("Profile update incomplete.")
+    }
+
+  suspend fun updateUsername(desiredUsername: String): Result<HoverUserProfile> =
+    completeUsernameSetup(desiredUsername)
 
   suspend fun signOut() {
-    runCatching { firebaseAuth?.signOut() }
+    pendingSignIn = null
+    pendingSignUp = null
+    resetSignIn = null
+    runCatching { Clerk.auth.signOut() }
     context.dataStore.edit { prefs ->
       prefs[HoverAuthPreferences.AuthCompletedKey] = false
       prefs.remove(HoverAuthPreferences.UidKey)
@@ -677,59 +604,26 @@ class HoverAuthRepository @Inject constructor(
     }
   }
 
-  private fun inferPrimaryProvider(user: FirebaseUser, fallback: String? = null): String {
-    val ids = user.providerData.map { it.providerId }
+  private fun inferProvider(user: User): String {
+    val googleAccount = user.externalAccounts.any { it.provider.contains("google", ignoreCase = true) }
     return when {
-      "google.com" in ids -> "google"
-      "password" in ids -> "email"
-      "phone" in ids -> "phone"
-      else -> fallback ?: "email"
+      googleAccount -> "google"
+      user.primaryPhoneNumber != null && user.primaryEmailAddress == null -> "phone"
+      else -> "email"
     }
   }
 }
 
-private suspend fun <T> Task<T>.awaitResult(): T =
-  suspendCancellableCoroutine { cont ->
-    addOnCompleteListener { task ->
-      if (task.isSuccessful) {
-        cont.resume(task.result)
-      } else {
-        cont.resumeWithException(task.exception ?: IllegalStateException("Firebase task failed"))
-      }
+private fun <T> ClerkResult<T, ClerkErrorResponse>.requireSuccess(fallbackMessage: String): T =
+  when (this) {
+    is ClerkResult.Success -> value
+    is ClerkResult.Failure -> {
+      val msg =
+        error?.firstMessage
+          ?: shortErrorMessageOrNull
+          ?: errorMessage.takeIf { it.isNotBlank() }
+          ?: throwable?.localizedMessage
+          ?: fallbackMessage
+      throw IllegalStateException(msg, throwable)
     }
-  }
-
-private fun <T> Result<T>.mapErrorMessage(): Result<T> =
-  recoverCatching { throwable ->
-    val msg =
-      when (throwable) {
-        is FirebaseAuthException ->
-          when (throwable.errorCode) {
-            "ERROR_INVALID_CREDENTIAL",
-            "ERROR_WRONG_PASSWORD",
-            "ERROR_USER_NOT_FOUND" -> "Invalid email, password, or OTP code. Please double-check and try again."
-            "ERROR_EMAIL_ALREADY_IN_USE" -> "An account with this email already exists. Switch to Log In instead."
-            "ERROR_WEAK_PASSWORD" -> "Please use a stronger password (at least 6 characters)."
-            "ERROR_INVALID_PHONE_NUMBER" -> "Please enter a valid phone number with country code (e.g. +91...)."
-            "ERROR_SESSION_EXPIRED" -> "The OTP code has expired. Tap Resend OTP to get a fresh code."
-            "ERROR_TOO_MANY_REQUESTS" -> "Too many attempts. Please wait a moment before trying again."
-            "ERROR_OPERATION_NOT_ALLOWED" ->
-              "Enable this sign-in provider (Email, Phone, Google) in Firebase Console."
-            "ERROR_APP_NOT_AUTHORIZED",
-            "ERROR_INVALID_CERT_HASH" ->
-              "App SHA-1/SHA-256 fingerprint must be added in Firebase Console (hovermusic -> com.ogrishi.hovermusic)."
-            else -> throwable.localizedMessage ?: "Authentication failed (${throwable.errorCode})."
-          }
-        else -> {
-          val raw = throwable.localizedMessage.orEmpty()
-          when {
-            raw.contains("BILLING_NOT_ENABLED", ignoreCase = true) ->
-              "Phone SMS OTP requires Firebase Blaze billing (or a Test Phone Number) on project 'hovermusic'. Please use Continue with Email or Google instead."
-            raw.contains("certificate hash", ignoreCase = true) || raw.contains("17028") ->
-              "App SHA-1/SHA-256 fingerprint is missing in Firebase Console (hovermusic -> com.ogrishi.hovermusic). Register the app's fingerprint and download updated google-services.json."
-            else -> raw.ifBlank { "Something went wrong. Please try again." }
-          }
-        }
-      }
-    throw IllegalStateException(msg, throwable)
   }

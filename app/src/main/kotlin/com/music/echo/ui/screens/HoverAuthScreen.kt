@@ -41,7 +41,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
 import androidx.compose.material.icons.rounded.AlternateEmail
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Phone
@@ -92,6 +91,7 @@ import com.music.echo.auth.HoverAuthStep
 import com.music.echo.auth.HoverAuthUiState
 import com.music.echo.auth.HoverAuthValidators
 import com.music.echo.auth.HoverAuthViewModel
+import com.music.echo.auth.HoverOtpMode
 import echo.music.iad1tya.R
 import echo.music.iad1tya.ui.component.hoverFrostedGlass
 
@@ -124,8 +124,14 @@ fun HoverAuthScreen(
   BackHandler(enabled = uiState.step != HoverAuthStep.LANDING) {
     when (uiState.step) {
       HoverAuthStep.OTP_VERIFY ->
-        viewModel.goToStep(HoverAuthStep.PHONE_FLOW)
-      HoverAuthStep.EMAIL_VERIFY,
+        viewModel.goToStep(
+          if (uiState.otpMode == HoverOtpMode.SIGNUP_EMAIL || uiState.otpMode == HoverOtpMode.SIGNIN_EMAIL_FIRST || uiState.otpMode == HoverOtpMode.SIGNIN_SECOND_EMAIL) {
+            HoverAuthStep.EMAIL_FLOW
+          } else {
+            HoverAuthStep.PHONE_FLOW
+          },
+        )
+      HoverAuthStep.RESET_PASSWORD -> viewModel.goToStep(HoverAuthStep.EMAIL_FLOW, isEmailSignUp = false)
       HoverAuthStep.COMPLETE_PROFILE -> viewModel.signOutAndReset()
       else -> viewModel.goToStep(HoverAuthStep.LANDING)
     }
@@ -136,7 +142,6 @@ fun HoverAuthScreen(
       Modifier.fillMaxSize()
         .background(AppleDarkBg)
         .drawBehind {
-          // Apple Music ambient studio crimson radial wash + cool slate depth
           drawCircle(
             brush =
               Brush.radialGradient(
@@ -168,7 +173,7 @@ fun HoverAuthScreen(
         (fadeIn() + slideInHorizontally { it / 14 }) togetherWith
           (fadeOut() + slideOutHorizontally { -it / 14 })
       },
-      label = "HoverAppleAuth",
+      label = "HoverAuthFlow",
     ) { step ->
       when (step) {
         HoverAuthStep.LANDING -> {
@@ -191,17 +196,8 @@ fun HoverAuthScreen(
             onUsernameChange = viewModel::updateUsername,
             onEmailChange = viewModel::updateEmail,
             onPasswordChange = viewModel::updatePassword,
-            onForgotPassword = viewModel::sendPasswordReset,
-            onSubmit = { activity?.let { viewModel.submitEmailFlow(it) } },
-          )
-        }
-
-        HoverAuthStep.EMAIL_VERIFY -> {
-          AppleAuthEmailVerifyStep(
-            uiState = uiState,
-            onConfirmVerified = viewModel::confirmEmailVerified,
-            onResendEmail = viewModel::resendEmailVerification,
-            onSwitchAccount = viewModel::signOutAndReset,
+            onForgotPassword = viewModel::startPasswordReset,
+            onSubmit = viewModel::submitEmailFlow,
           )
         }
 
@@ -211,7 +207,7 @@ fun HoverAuthScreen(
             onBack = { viewModel.goToStep(HoverAuthStep.LANDING) },
             onCountryCodeChange = viewModel::updateCountryCode,
             onPhoneChange = viewModel::updatePhoneLocal,
-            onSendOtp = { activity?.let { viewModel.requestPhoneOtp(it) } },
+            onSendOtp = viewModel::requestPhoneOtp,
           )
         }
 
@@ -220,7 +216,7 @@ fun HoverAuthScreen(
             uiState = uiState,
             onBack = {
               viewModel.goToStep(
-                if (uiState.activeProvider == "email" && uiState.isEmailSignUpMode) {
+                if (uiState.otpMode == HoverOtpMode.SIGNUP_EMAIL || uiState.otpMode == HoverOtpMode.SIGNIN_EMAIL_FIRST || uiState.otpMode == HoverOtpMode.SIGNIN_SECOND_EMAIL) {
                   HoverAuthStep.EMAIL_FLOW
                 } else {
                   HoverAuthStep.PHONE_FLOW
@@ -229,7 +225,17 @@ fun HoverAuthScreen(
             },
             onOtpChange = viewModel::updateOtpCode,
             onVerifyOtp = viewModel::verifyOtp,
-            onResendOtp = { activity?.let { viewModel.requestPhoneOtp(it, forceResend = true) } },
+            onResendOtp = viewModel::resendOtp,
+          )
+        }
+
+        HoverAuthStep.RESET_PASSWORD -> {
+          AppleAuthResetPasswordStep(
+            uiState = uiState,
+            onBack = { viewModel.goToStep(HoverAuthStep.EMAIL_FLOW, isEmailSignUp = false) },
+            onOtpChange = viewModel::updateOtpCode,
+            onNewPasswordChange = viewModel::updateNewPassword,
+            onSubmitReset = viewModel::submitPasswordReset,
           )
         }
 
@@ -309,7 +315,6 @@ private fun AppleAuthLanding(
 
     Spacer(modifier = Modifier.height(32.dp))
 
-    // iOS 26 Frosted Liquid Glass Action Card
     Column(
       modifier =
         Modifier.fillMaxWidth()
@@ -435,7 +440,6 @@ private fun AppleAuthEmailStep(
 
     Spacer(modifier = Modifier.height(10.dp))
 
-    // iOS Segmented Control
     Row(
       modifier =
         Modifier.fillMaxWidth()
@@ -463,7 +467,6 @@ private fun AppleAuthEmailStep(
       Spacer(modifier = Modifier.height(12.dp))
     }
 
-    // iOS Grouped Frosted Form Cells
     Column(
       modifier =
         Modifier.fillMaxWidth()
@@ -483,7 +486,7 @@ private fun AppleAuthEmailStep(
       AppleGroupedTextField(
         value = uiState.email,
         onValueChange = onEmailChange,
-        placeholder = "Email address",
+        placeholder = if (uiState.isEmailSignUpMode) "Email address" else "Email or username",
         leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null) },
         keyboardOptions =
           KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
@@ -522,10 +525,7 @@ private fun AppleAuthEmailStep(
       )
     }
 
-    if (uiState.isEmailSignUpMode) {
-      Spacer(modifier = Modifier.height(10.dp))
-      UsernameAvailabilityRow(uiState)
-    } else {
+    if (!uiState.isEmailSignUpMode) {
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         TextButton(onClick = onForgotPassword, enabled = !uiState.isBusy) {
           Text(
@@ -569,105 +569,6 @@ private fun AppleAuthEmailStep(
 }
 
 @Composable
-private fun AppleAuthEmailVerifyStep(
-  uiState: HoverAuthUiState,
-  onConfirmVerified: () -> Unit,
-  onResendEmail: () -> Unit,
-  onSwitchAccount: () -> Unit,
-) {
-  Column(
-    modifier =
-      Modifier.fillMaxSize()
-        .verticalScroll(rememberScrollState())
-        .padding(horizontal = 20.dp, vertical = 12.dp),
-  ) {
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-      Text(
-        text = "Verify Your Email",
-        fontSize = 26.sp,
-        fontWeight = FontWeight.Bold,
-        color = AppleLabelPrimary,
-      )
-      TextButton(onClick = onSwitchAccount) {
-        Text("Change Email", color = AppleCrimson, fontSize = 14.sp)
-      }
-    }
-
-    Spacer(modifier = Modifier.height(14.dp))
-
-    Column(
-      modifier =
-        Modifier.fillMaxWidth()
-          .hoverFrostedGlass(shape = RoundedCornerShape(24.dp), elevated = true)
-          .padding(20.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-      Text(
-        text = "We sent a verification link to ${uiState.email.trim().ifBlank { "your inbox" }}.\nOpen the link in your email app, then tap Continue below.",
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        color = AppleLabelPrimary,
-      )
-
-      AuthFeedbackBanner(error = uiState.errorMessage, info = uiState.infoMessage)
-
-      Button(
-        onClick = onConfirmVerified,
-        enabled = !uiState.isBusy,
-        shape = RoundedCornerShape(16.dp),
-        colors =
-          ButtonDefaults.buttonColors(
-            containerColor = AppleCrimson,
-            contentColor = Color.White,
-          ),
-        modifier = Modifier.fillMaxWidth().height(54.dp),
-      ) {
-        if (uiState.isBusy) {
-          CircularProgressIndicator(
-            modifier = Modifier.size(20.dp),
-            strokeWidth = 2.dp,
-            color = Color.White,
-          )
-        } else {
-          Text("I've Verified — Continue", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-        }
-      }
-
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(
-          text =
-            if (uiState.resendSecondsLeft > 0) "Resend in ${uiState.resendSecondsLeft}s"
-            else "Didn't see the email? Check Spam or resend.",
-          fontSize = 12.5.sp,
-          color = AppleLabelSecondary,
-          modifier = Modifier.weight(1f),
-        )
-        TextButton(
-          onClick = onResendEmail,
-          enabled = uiState.resendSecondsLeft == 0 && !uiState.isBusy,
-        ) {
-          Text(
-            text = "Resend",
-            color =
-              if (uiState.resendSecondsLeft == 0) AppleCrimson
-              else AppleLabelSecondary.copy(alpha = 0.5f),
-            fontWeight = FontWeight.SemiBold,
-          )
-        }
-      }
-    }
-  }
-}
-
-@Composable
 private fun AppleAuthPhoneStep(
   uiState: HoverAuthUiState,
   onBack: () -> Unit,
@@ -686,7 +587,7 @@ private fun AppleAuthPhoneStep(
     Spacer(modifier = Modifier.height(12.dp))
 
     Text(
-      text = "Enter your mobile number to receive a 6-digit SMS verification code.",
+      text = "Enter your mobile number to receive a 6-digit verification code.",
       fontSize = 14.sp,
       lineHeight = 20.sp,
       color = AppleLabelSecondary,
@@ -786,7 +687,7 @@ private fun AppleAuthOtpStep(
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
       Text(
-        text = "Sent to ${uiState.formattedPhoneE164}",
+        text = "Sent to ${uiState.otpDestination}",
         fontSize = 15.sp,
         fontWeight = FontWeight.SemiBold,
         color = AppleLabelPrimary,
@@ -807,7 +708,7 @@ private fun AppleAuthOtpStep(
         Text(
           text =
             if (uiState.resendSecondsLeft > 0) "Resend in ${uiState.resendSecondsLeft}s"
-            else "Didn't receive SMS?",
+            else "Didn't receive the code?",
           fontSize = 13.sp,
           color = AppleLabelSecondary,
         )
@@ -844,6 +745,102 @@ private fun AppleAuthOtpStep(
           )
         } else {
           Text("Verify & Continue", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun AppleAuthResetPasswordStep(
+  uiState: HoverAuthUiState,
+  onBack: () -> Unit,
+  onOtpChange: (String) -> Unit,
+  onNewPasswordChange: (String) -> Unit,
+  onSubmitReset: () -> Unit,
+) {
+  var passwordVisible by remember { mutableStateOf(false) }
+
+  Column(
+    modifier =
+      Modifier.fillMaxSize()
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = 20.dp, vertical = 12.dp),
+  ) {
+    AppleNavHeader(title = "Reset Password", onBack = onBack)
+
+    Spacer(modifier = Modifier.height(14.dp))
+
+    Column(
+      modifier =
+        Modifier.fillMaxWidth()
+          .hoverFrostedGlass(shape = RoundedCornerShape(24.dp), elevated = true)
+          .padding(20.dp),
+      verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+      Text(
+        text = "Enter the 6-digit code sent to ${uiState.email.trim()} and choose a new password.",
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        color = AppleLabelSecondary,
+      )
+
+      AuthFeedbackBanner(error = uiState.errorMessage, info = uiState.infoMessage)
+
+      SixDigitOtpBoxes(
+        code = uiState.otpCode,
+        onCodeChange = onOtpChange,
+      )
+
+      Column(
+        modifier =
+          Modifier.fillMaxWidth()
+            .hoverFrostedGlass(shape = RoundedCornerShape(16.dp)),
+      ) {
+        AppleGroupedTextField(
+          value = uiState.newPassword,
+          onValueChange = onNewPasswordChange,
+          placeholder = "New password (6+ chars)",
+          leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
+          trailingIcon = {
+            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+              Icon(
+                imageVector =
+                  if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                contentDescription = null,
+                tint = AppleLabelSecondary,
+              )
+            }
+          },
+          visualTransformation =
+            if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+          keyboardOptions =
+            KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+        )
+      }
+
+      Button(
+        onClick = onSubmitReset,
+        enabled =
+          !uiState.isBusy &&
+            HoverAuthValidators.isValidOtp(uiState.otpCode) &&
+            HoverAuthValidators.isStrongPassword(uiState.newPassword),
+        shape = RoundedCornerShape(16.dp),
+        colors =
+          ButtonDefaults.buttonColors(
+            containerColor = AppleCrimson,
+            contentColor = Color.White,
+          ),
+        modifier = Modifier.fillMaxWidth().height(54.dp),
+      ) {
+        if (uiState.isBusy) {
+          CircularProgressIndicator(
+            modifier = Modifier.size(20.dp),
+            strokeWidth = 2.dp,
+            color = Color.White,
+          )
+        } else {
+          Text("Update Password", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         }
       }
     }
@@ -906,18 +903,17 @@ private fun AppleAuthCompleteProfileStep(
         placeholder = "Username (e.g. rishi_og)",
         leadingIcon = { Icon(Icons.Rounded.AlternateEmail, contentDescription = null) },
       )
-      AppleHairlineDivider()
-      AppleGroupedTextField(
-        value = uiState.email,
-        onValueChange = onEmailChange,
-        placeholder = "Email (optional)",
-        leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null) },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-      )
+      if (uiState.email.isNotBlank()) {
+        AppleHairlineDivider()
+        AppleGroupedTextField(
+          value = uiState.email,
+          onValueChange = onEmailChange,
+          placeholder = "Email",
+          leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null) },
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+        )
+      }
     }
-
-    Spacer(modifier = Modifier.height(8.dp))
-    UsernameAvailabilityRow(uiState)
 
     Spacer(modifier = Modifier.height(20.dp))
 
@@ -1151,34 +1147,6 @@ private fun AuthFeedbackBanner(
         fontSize = 13.sp,
         lineHeight = 18.sp,
         modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-      )
-    }
-  }
-}
-
-@Composable
-private fun UsernameAvailabilityRow(uiState: HoverAuthUiState) {
-  if (uiState.isUsernameChecking) {
-    Text("Checking availability...", fontSize = 12.sp, color = AppleLabelSecondary)
-  } else if (!uiState.usernameStatusText.isNullOrBlank()) {
-    val available = uiState.usernameIsAvailable == true
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
-      modifier = Modifier.padding(horizontal = 4.dp),
-    ) {
-      if (available) {
-        Icon(
-          imageVector = Icons.Rounded.CheckCircle,
-          contentDescription = null,
-          tint = AppleSuccessGreen,
-          modifier = Modifier.size(14.dp),
-        )
-      }
-      Text(
-        text = uiState.usernameStatusText,
-        fontSize = 12.sp,
-        color = if (available) AppleSuccessGreen else AppleErrorRed,
       )
     }
   }

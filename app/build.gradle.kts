@@ -19,16 +19,8 @@ plugins {
 
 // vivo OriginOS Atomic Island only shows apps whose package name is on a list hardcoded in
 // com.vivo.musicwidgetmix. Build with -PvivoIslandPackage=<listed package> (for example
-// com.spotify.music, tested on OriginOS 7 / India) to install RishFlow under that package.
+// com.spotify.music, tested on OriginOS 7 / India) to install Hover Music under that package.
 val vivoIslandPackage = project.findProperty("vivoIslandPackage")?.toString()?.takeIf { it.isNotBlank() }
-
-// google-services.json only matches the default package, so skip Firebase for vivo builds.
-val hasGoogleServicesConfig = file("google-services.json").exists() && vivoIslandPackage == null
-
-if (hasGoogleServicesConfig) {
-  apply(plugin = "com.google.gms.google-services")
-  apply(plugin = "com.google.firebase.crashlytics")
-}
 
 android {
   namespace = "echo.music.iad1tya"
@@ -262,16 +254,8 @@ dependencies {
   implementation(project(":dsp-core"))
   implementation(project(":usbaudio"))
 
-  // Firebase & Auth Backend (hovermusic)
-  implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
-  implementation("com.google.firebase:firebase-analytics")
-  implementation("com.google.firebase:firebase-crashlytics")
-  implementation("com.google.firebase:firebase-auth")
-  implementation("com.google.firebase:firebase-firestore")
-  implementation("androidx.credentials:credentials:1.6.0")
-  implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
-  implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
-  implementation("com.google.android.gms:play-services-auth:21.5.1")
+  // Hover Auth SDK
+  implementation("com.clerk:clerk-android-api:1.5.1")
 
   // GMS Location Services for high-accuracy weather AI context
   "gmsImplementation"(libs.play.services.location)
