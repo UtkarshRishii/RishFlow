@@ -13,6 +13,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import com.music.echo.auth.HoverAuthRepository
 import com.ogrishi.hovermusic.constants.MaxSongCacheSizeKey
 import com.ogrishi.hovermusic.db.InternalDatabase
 import com.ogrishi.hovermusic.db.MusicDatabase
@@ -22,6 +23,7 @@ import com.ogrishi.hovermusic.generate.RealGenerationStatus
 import com.ogrishi.hovermusic.generate.RecommendationEngine
 import com.ogrishi.hovermusic.listentogether.ListenTogetherClient
 import com.ogrishi.hovermusic.listentogether.ListenTogetherManager
+import com.ogrishi.hovermusic.supabase.SupabaseRepository
 import com.ogrishi.hovermusic.utils.dataStore
 import com.ogrishi.hovermusic.utils.get
 import com.ogrishi.hovermusic.utils.lastfm.LastFmTasteApi
@@ -190,5 +192,8 @@ object AppModule {
   fun provideListenTogetherManager(
     @ApplicationContext context: Context,
     client: ListenTogetherClient,
-  ): ListenTogetherManager = ListenTogetherManager(client, context)
+    supabaseRepository: SupabaseRepository,
+    hoverAuthRepository: HoverAuthRepository,
+  ): ListenTogetherManager =
+    ListenTogetherManager(client, supabaseRepository, hoverAuthRepository, context)
 }
