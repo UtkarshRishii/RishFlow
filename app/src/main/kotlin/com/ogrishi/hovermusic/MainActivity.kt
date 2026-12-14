@@ -282,6 +282,8 @@ class MainActivity : ComponentActivity() {
 
   @Inject lateinit var hoverAuthRepository: com.music.echo.auth.HoverAuthRepository
 
+  @Inject lateinit var supabaseRepository: com.ogrishi.hovermusic.supabase.SupabaseRepository
+
   @Inject
   lateinit var listenTogetherManager: com.ogrishi.hovermusic.listentogether.ListenTogetherManager
   private lateinit var navController: NavHostController
@@ -700,6 +702,11 @@ class MainActivity : ComponentActivity() {
       themeColor = themeColor,
     ) {
       val hoverAuthState by hoverAuthRepository.sessionState.collectAsState()
+      val authenticatedUid =
+        (hoverAuthState as? com.music.echo.auth.HoverAuthSessionState.Authenticated)?.profile?.uid
+      LaunchedEffect(authenticatedUid) {
+        supabaseRepository.startAppTelemetryAndBroadcasts(authenticatedUid)
+      }
       when (hoverAuthState) {
         com.music.echo.auth.HoverAuthSessionState.Loading -> {
           Box(
@@ -1996,6 +2003,20 @@ class MainActivity : ComponentActivity() {
                 }
               },
             )
+          }
+
+          val activeBroadcast by supabaseRepository.activeBroadcast.collectAsState()
+          activeBroadcast?.let { broadcast ->
+            if (!showWelcomeDialog) {
+              com.ogrishi.hovermusic.supabase.HoverBroadcastDialog(
+                broadcast = broadcast,
+                onDismiss = {
+                  coroutineScope.launch {
+                    supabaseRepository.dismissActiveBroadcast(broadcast.id, authenticatedUid)
+                  }
+                },
+              )
+            }
           }
 
           var showPartyBomb by remember {

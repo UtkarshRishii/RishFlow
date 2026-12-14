@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,10 +41,12 @@ import androidx.navigation.NavController
 import com.ogrishi.hovermusic.BuildConfig
 import com.ogrishi.hovermusic.LocalPlayerAwareWindowInsets
 import com.ogrishi.hovermusic.R
+import com.ogrishi.hovermusic.supabase.SupabaseEntryPoint
 import com.ogrishi.hovermusic.ui.component.IconButton
 import com.ogrishi.hovermusic.ui.component.Material3SettingsGroup
 import com.ogrishi.hovermusic.ui.component.Material3SettingsItem
 import com.ogrishi.hovermusic.ui.utils.backToMain
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -59,6 +62,17 @@ fun AboutScreen(
   val uriHandler = LocalUriHandler.current
 
   val context = LocalContext.current
+  val supabaseRepository = remember {
+    EntryPointAccessors.fromApplication(
+      context.applicationContext,
+      SupabaseEntryPoint::class.java,
+    ).supabaseRepository()
+  }
+  val downloadStats by supabaseRepository.downloadStats.collectAsState()
+
+  LaunchedEffect(Unit) {
+    supabaseRepository.refreshDownloadStats()
+  }
 
   Scaffold(
     modifier = Modifier.fillMaxSize(),
@@ -112,7 +126,7 @@ fun AboutScreen(
         ),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      item { AboutAppCard() }
+      item { AboutAppCard(totalDownloads = downloadStats?.totalDownloads ?: 0L) }
 
       item {
         Material3SettingsGroup(
@@ -172,7 +186,7 @@ fun AboutScreen(
 }
 
 @Composable
-private fun AboutAppCard() {
+private fun AboutAppCard(totalDownloads: Long = 0L) {
   Column(
     modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp, horizontal = 20.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -277,6 +291,20 @@ private fun AboutAppCard() {
             text = BuildConfig.ARCHITECTURE.uppercase(),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.secondary,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+          )
+        }
+      }
+      if (totalDownloads > 0L) {
+        Surface(
+          shape = RoundedCornerShape(8.dp),
+          color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f),
+        ) {
+          Text(
+            text = "$totalDownloads installs",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.tertiary,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
           )

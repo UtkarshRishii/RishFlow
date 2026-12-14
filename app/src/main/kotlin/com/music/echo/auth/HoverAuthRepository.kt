@@ -28,6 +28,7 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import com.ogrishi.hovermusic.supabase.SupabaseRepository
 import com.ogrishi.hovermusic.utils.dataStore
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -72,6 +73,7 @@ sealed interface HoverAuthFlowOutcome {
 @Singleton
 class HoverAuthRepository @Inject constructor(
   @ApplicationContext private val context: Context,
+  private val supabaseRepository: SupabaseRepository,
 ) {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -161,6 +163,9 @@ class HoverAuthRepository @Inject constructor(
 
     val displayName =
       listOfNotNull(user.firstName, user.lastName).joinToString(" ").trim().ifBlank { rawUsername }
+    val resolvedPhoto =
+      supabaseRepository.customAvatarUrl.value?.takeIf { it.isNotBlank() }
+        ?: user.imageUrl.orEmpty()
     val profile =
       HoverUserProfile(
         uid = user.id,
@@ -170,12 +175,24 @@ class HoverAuthRepository @Inject constructor(
         email = email,
         phoneNumber = phone,
         phoneVerified = phoneVerified,
-        photoUrl = user.imageUrl,
+        photoUrl = resolvedPhoto,
         authProvider = provider,
         createdAt = user.createdAt ?: System.currentTimeMillis(),
         updatedAt = user.updatedAt,
       )
     cacheProfileLocally(profile)
+    scope.launch {
+      supabaseRepository.syncAuthenticatedUser(profile).onSuccess { serverAvatar ->
+        if (!serverAvatar.isNullOrBlank() && serverAvatar != profile.photoUrl) {
+          val updatedProfile = profile.copy(photoUrl = serverAvatar)
+          cacheProfileLocally(updatedProfile)
+          val current = _sessionState.value
+          if (current is HoverAuthSessionState.Authenticated && current.profile.uid == profile.uid) {
+            _sessionState.value = HoverAuthSessionState.Authenticated(updatedProfile)
+          }
+        }
+      }
+    }
     return HoverAuthSessionState.Authenticated(profile)
   }
 
@@ -587,11 +604,45 @@ class HoverAuthRepository @Inject constructor(
         ?: throw IllegalStateException("Profile update incomplete.")
     }
 
+  suspend fun updateAvatarBytes(jpegBytes: ByteArray): Result<String> {
+    val activeState = _sessionState.value as? HoverAuthSessionState.Authenticated
+    val uid =
+      Clerk.user?.id
+        ?: activeState?.profile?.uid
+        ?: context.dataStore.data.first()[HoverAuthPreferences.UidKey].orEmpty()
+    return supabaseRepository.uploadAvatarAndSync(uid, jpegBytes).onSuccess { publicUrl ->
+      val currentProfile =
+        activeState?.profile
+          ?: run {
+            val prefs = context.dataStore.data.first()
+            val uname = prefs[HoverAuthPreferences.UsernameKey].orEmpty()
+            if (uid.isNotBlank() && uname.isNotBlank()) {
+              HoverUserProfile(
+                uid = uid,
+                username = uname,
+                displayName = prefs[HoverAuthPreferences.DisplayNameKey].orEmpty().ifBlank { uname },
+                email = prefs[HoverAuthPreferences.EmailKey].orEmpty(),
+                photoUrl = publicUrl,
+                authProvider = prefs[HoverAuthPreferences.AuthProviderKey].orEmpty().ifBlank { "email" },
+              )
+            } else {
+              null
+            }
+          }
+      if (currentProfile != null) {
+        val nextProfile = currentProfile.copy(photoUrl = publicUrl)
+        cacheProfileLocally(nextProfile)
+        _sessionState.value = HoverAuthSessionState.Authenticated(nextProfile)
+      }
+    }
+  }
+
   suspend fun signOut() {
     pendingSignIn = null
     pendingSignUp = null
     resetSignIn = null
     runCatching { Clerk.auth.signOut() }
+    runCatching { supabaseRepository.clearLocalUserCaches() }
     context.dataStore.edit { prefs ->
       prefs[HoverAuthPreferences.AuthCompletedKey] = false
       prefs.remove(HoverAuthPreferences.UidKey)

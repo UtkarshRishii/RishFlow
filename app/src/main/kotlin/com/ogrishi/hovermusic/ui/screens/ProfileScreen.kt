@@ -1,5 +1,10 @@
 package com.ogrishi.hovermusic.ui.screens
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,11 +27,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton as MaterialIconButton
@@ -41,6 +49,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -72,6 +82,7 @@ import com.ogrishi.hovermusic.LocalPlayerAwareWindowInsets
 import com.ogrishi.hovermusic.R
 import com.ogrishi.hovermusic.constants.AccountNameKey
 import com.ogrishi.hovermusic.constants.InnerTubeCookieKey
+import com.ogrishi.hovermusic.supabase.SupabaseEntryPoint
 import com.ogrishi.hovermusic.ui.component.IconButton
 import com.ogrishi.hovermusic.ui.component.Material3SettingsGroup
 import com.ogrishi.hovermusic.ui.component.Material3SettingsItem
@@ -80,7 +91,10 @@ import com.ogrishi.hovermusic.ui.utils.backToMain
 import com.ogrishi.hovermusic.utils.makeTimeString
 import com.ogrishi.hovermusic.utils.rememberPreference
 import com.ogrishi.hovermusic.viewmodels.StatsViewModel
+import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,9 +113,28 @@ fun ProfileScreen(
       HoverAuthEntryPoint::class.java,
     ).hoverAuthRepository()
   }
+  val supabaseRepository = remember {
+    EntryPointAccessors.fromApplication(
+      context.applicationContext,
+      SupabaseEntryPoint::class.java,
+    ).supabaseRepository()
+  }
   val hoverSessionState by hoverAuthRepository.sessionState.collectAsState()
   val hoverProfile =
     (hoverSessionState as? HoverAuthSessionState.Authenticated)?.profile
+  val userDevices by supabaseRepository.userDevices.collectAsState()
+  val downloadStats by supabaseRepository.downloadStats.collectAsState()
+  val customAvatarUrl by supabaseRepository.customAvatarUrl.collectAsState()
+  var currentDeviceId by remember { mutableStateOf("") }
+
+  LaunchedEffect(hoverProfile?.uid) {
+    currentDeviceId = supabaseRepository.getOrCreateDeviceId()
+    val uid = hoverProfile?.uid
+    if (!uid.isNullOrBlank()) {
+      supabaseRepository.fetchUserDevices(uid)
+    }
+    supabaseRepository.refreshDownloadStats()
+  }
 
   val cachedUsername by rememberPreference(HoverAuthPreferences.UsernameKey, "")
   val cachedEmail by rememberPreference(HoverAuthPreferences.EmailKey, "")
@@ -116,7 +149,10 @@ fun ProfileScreen(
   val displayUsername = hoverProfile?.username?.ifBlank { cachedUsername } ?: cachedUsername
   val displayEmail = hoverProfile?.email?.ifBlank { cachedEmail } ?: cachedEmail
   val displayPhone = hoverProfile?.phoneNumber?.ifBlank { cachedPhone } ?: cachedPhone
-  val displayPhoto = hoverProfile?.photoUrl?.ifBlank { cachedPhoto } ?: cachedPhoto
+  val displayPhoto =
+    customAvatarUrl?.takeIf { it.isNotBlank() }
+      ?: hoverProfile?.photoUrl?.ifBlank { cachedPhoto }
+      ?: cachedPhoto
   val displayProvider =
     (hoverProfile?.authProvider?.ifBlank { cachedProvider } ?: cachedProvider).uppercase()
 
@@ -129,6 +165,58 @@ fun ProfileScreen(
   var editError by remember { mutableStateOf<String?>(null) }
   var isSavingUsername by remember { mutableStateOf(false) }
   var showSignOutConfirm by remember { mutableStateOf(false) }
+  var isUploadingAvatar by remember { mutableStateOf(false) }
+  var avatarStatusMessage by remember { mutableStateOf<String?>(null) }
+
+  val photoPickerLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+      if (uri == null) return@rememberLauncherForActivityResult
+      isUploadingAvatar = true
+      avatarStatusMessage = null
+      coroutineScope.launch {
+        val bytesResult =
+          withContext(Dispatchers.IO) {
+            runCatching {
+              context.contentResolver.openInputStream(uri)?.use { stream ->
+                val rawBitmap =
+                  BitmapFactory.decodeStream(stream)
+                    ?: throw IllegalStateException("Could not decode selected image.")
+                val maxDim = 512
+                val scale =
+                  minOf(
+                    1f,
+                    maxDim.toFloat() / maxOf(rawBitmap.width, rawBitmap.height).coerceAtLeast(1),
+                  )
+                val targetW = (rawBitmap.width * scale).toInt().coerceAtLeast(1)
+                val targetH = (rawBitmap.height * scale).toInt().coerceAtLeast(1)
+                val resized =
+                  if (scale < 1f) Bitmap.createScaledBitmap(rawBitmap, targetW, targetH, true)
+                  else rawBitmap
+                val out = ByteArrayOutputStream()
+                resized.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                if (resized !== rawBitmap) resized.recycle()
+                rawBitmap.recycle()
+                out.toByteArray()
+              } ?: throw IllegalStateException("Unable to read selected image.")
+            }
+          }
+        bytesResult
+          .onSuccess { jpegBytes ->
+            hoverAuthRepository
+              .updateAvatarBytes(jpegBytes)
+              .onSuccess {
+                avatarStatusMessage = "Profile photo synced to cloud"
+              }
+              .onFailure { err ->
+                avatarStatusMessage = err.message ?: "Unable to upload profile photo."
+              }
+          }
+          .onFailure { err ->
+            avatarStatusMessage = err.message ?: "Unable to prepare selected photo."
+          }
+        isUploadingAvatar = false
+      }
+    }
 
   Scaffold(
     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -167,30 +255,81 @@ fun ProfileScreen(
     ) {
       Spacer(modifier = Modifier.height(10.dp))
 
-      // Apple Music Centered Account Header
-      Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)),
-        modifier = Modifier.size(86.dp),
+      // Apple Music Centered Account Header (tap avatar to upload to Supabase Storage)
+      Box(
+        modifier =
+          Modifier.size(92.dp)
+            .clickable(enabled = !isUploadingAvatar) {
+              photoPickerLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+              )
+            },
+        contentAlignment = Alignment.Center,
       ) {
-        if (displayPhoto.isNotBlank()) {
-          AsyncImage(
-            model = displayPhoto,
-            contentDescription = "Profile photo",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().clip(CircleShape),
-          )
-        } else {
+        Surface(
+          shape = CircleShape,
+          color = MaterialTheme.colorScheme.primaryContainer,
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)),
+          modifier = Modifier.size(86.dp),
+        ) {
+          if (displayPhoto.isNotBlank()) {
+            AsyncImage(
+              model = displayPhoto,
+              contentDescription = "Profile photo",
+              contentScale = ContentScale.Crop,
+              modifier = Modifier.fillMaxSize().clip(CircleShape),
+            )
+          } else {
+            Box(contentAlignment = Alignment.Center) {
+              Text(
+                text = displayUsername.take(1).ifBlank { "H" }.uppercase(),
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+              )
+            }
+          }
+          if (isUploadingAvatar) {
+            Box(
+              modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)),
+              contentAlignment = Alignment.Center,
+            ) {
+              CircularProgressIndicator(
+                modifier = Modifier.size(26.dp),
+                strokeWidth = 2.5.dp,
+                color = Color.White,
+              )
+            }
+          }
+        }
+        Surface(
+          shape = CircleShape,
+          color = MaterialTheme.colorScheme.primary,
+          border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.surface),
+          modifier = Modifier.align(Alignment.BottomEnd).size(28.dp),
+        ) {
           Box(contentAlignment = Alignment.Center) {
-            Text(
-              text = displayUsername.take(1).ifBlank { "H" }.uppercase(),
-              fontSize = 32.sp,
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.onPrimaryContainer,
+            Icon(
+              imageVector = Icons.Rounded.CameraAlt,
+              contentDescription = "Change profile photo",
+              tint = MaterialTheme.colorScheme.onPrimary,
+              modifier = Modifier.size(15.dp),
             )
           }
         }
+      }
+      if (!avatarStatusMessage.isNullOrBlank()) {
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+          text = avatarStatusMessage.orEmpty(),
+          style = MaterialTheme.typography.labelSmall,
+          color =
+            if (avatarStatusMessage?.contains("synced", ignoreCase = true) == true) {
+              MaterialTheme.colorScheme.primary
+            } else {
+              MaterialTheme.colorScheme.error
+            },
+        )
       }
 
       Spacer(modifier = Modifier.height(12.dp))
@@ -387,6 +526,58 @@ fun ProfileScreen(
       )
 
       Spacer(modifier = Modifier.height(16.dp))
+
+      if (userDevices.isNotEmpty()) {
+        Material3SettingsGroup(
+          title = "Connected Devices",
+          scrollState = scrollState,
+          items =
+            userDevices.map { device ->
+              val isCurrent = currentDeviceId.isNotBlank() && device.deviceId == currentDeviceId
+              Material3SettingsItem(
+                icon = rememberVectorPainter(Icons.Rounded.PhoneAndroid),
+                iconBadgeColor = if (isCurrent) Color(0xFF30D158) else Color(0xFF64D2FF),
+                title = {
+                  Text(
+                    text =
+                      if (isCurrent) "${device.deviceName} (This Device)" else device.deviceName,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                },
+                description = {
+                  Text(
+                    text =
+                      "Android ${device.androidVersion.ifBlank { "?" }} • v${device.appVersionName.ifBlank { "?" }}",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                },
+              )
+            },
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+      }
+
+      if (downloadStats != null && (downloadStats?.totalDownloads ?: 0L) > 0L) {
+        val stats = downloadStats!!
+        Material3SettingsGroup(
+          title = "Hover Network",
+          scrollState = scrollState,
+          items =
+            listOf(
+              Material3SettingsItem(
+                icon = painterResource(R.drawable.download),
+                iconBadgeColor = Color(0xFFBF5AF2),
+                title = { Text("${stats.totalDownloads} App Installs") },
+                description = {
+                  Text("${stats.totalUsers} listeners across ${stats.activeDevices} active devices")
+                },
+              ),
+            ),
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+      }
 
       Material3SettingsGroup(
         title = "Preferences",

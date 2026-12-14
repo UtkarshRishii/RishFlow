@@ -64,6 +64,22 @@ android {
       project.findProperty("FLOW_NEURO_API_KEY")?.toString()?.let { "\"$it\"" } ?: "\"\"",
     )
 
+    val supabaseUrl =
+      (localProperties.getProperty("SUPABASE_URL")
+        ?: project.findProperty("SUPABASE_URL")?.toString()
+        ?: System.getenv("SUPABASE_URL")
+        ?: "https://sdawgpshvjneofodcwxn.supabase.co")
+        .trim()
+        .trimEnd('/')
+    val supabaseAnonKey =
+      (localProperties.getProperty("SUPABASE_ANON_KEY")
+        ?: project.findProperty("SUPABASE_ANON_KEY")?.toString()
+        ?: System.getenv("SUPABASE_ANON_KEY")
+        ?: "")
+        .trim()
+    buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
+    buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
+
     // add nightly build label support
     val isNightly = project.hasProperty("nightly") && project.property("nightly") == "true"
     buildConfigField("Boolean", "IS_NIGHTLY", isNightly.toString())

@@ -8,6 +8,8 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import com.music.echo.auth.HoverAuthRepository
+import com.music.echo.auth.HoverAuthSessionState
 import com.music.innertube.YouTube
 import com.music.innertube.models.WatchEndpoint
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,8 +25,12 @@ import com.ogrishi.hovermusic.models.MediaMetadata.Artist
 import com.ogrishi.hovermusic.models.toMediaMetadata
 import com.ogrishi.hovermusic.playback.PlayerConnection
 import com.ogrishi.hovermusic.playback.queues.YouTubeQueue
+import com.ogrishi.hovermusic.supabase.ListenTogetherChatMessageDto
+import com.ogrishi.hovermusic.supabase.SupabaseRepository
 import com.ogrishi.hovermusic.utils.dataStore
 import com.ogrishi.hovermusic.utils.get
+import java.time.Instant
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToInt
@@ -49,6 +55,8 @@ class ListenTogetherManager
 @Inject
 constructor(
   private val client: ListenTogetherClient,
+  private val supabaseRepository: SupabaseRepository,
+  private val hoverAuthRepository: HoverAuthRepository,
   @ApplicationContext private val context: Context,
 ) {
   companion object {
@@ -150,6 +158,7 @@ constructor(
 
   private val _chatMessages = MutableStateFlow<List<ChatMessagePayload>>(emptyList())
   val chatMessages = _chatMessages
+  private val seenSupabaseChatKeys = mutableSetOf<String>()
 
   private val playerListener =
     object : Player.Listener {
@@ -469,6 +478,7 @@ constructor(
       }
       is ListenTogetherEvent.RoomCreated -> {
         Timber.tag(TAG).d("Room created: ${event.roomCode}")
+        startSupabaseRoomChatSync(event.roomCode)
         try {
 
           val connection = playerConnection
@@ -510,6 +520,7 @@ constructor(
       }
       is ListenTogetherEvent.JoinApproved -> {
         Timber.tag(TAG).d("Join approved for room: ${event.roomCode}")
+        startSupabaseRoomChatSync(event.roomCode)
 
         saveMuteStateOnJoin()
         val state = event.state
@@ -608,6 +619,7 @@ constructor(
       }
       is ListenTogetherEvent.Reconnected -> {
         Timber.tag(TAG).d("Reconnected to room: ${event.roomCode}, isHost: ${event.isHost}")
+        startSupabaseRoomChatSync(event.roomCode)
         try {
 
           val connection = playerConnection
@@ -727,20 +739,7 @@ constructor(
       }
       is ListenTogetherEvent.ChatMessageReceived -> {
         Timber.tag(TAG).d("Chat message received from ${event.payload.username}")
-        val incoming = event.payload
-        val currentList = _chatMessages.value.toMutableList()
-        val optimisticIndex =
-          currentList.indexOfLast { existing ->
-            existing.userId == incoming.userId &&
-              existing.message == incoming.message &&
-              kotlin.math.abs(existing.timestamp - incoming.timestamp) < 5_000L
-          }
-        if (optimisticIndex >= 0) {
-          currentList[optimisticIndex] = incoming
-          _chatMessages.value = currentList
-        } else {
-          _chatMessages.value = currentList + incoming
-        }
+        mergeIncomingChatMessage(event.payload, supabaseKey = null)
       }
       is ListenTogetherEvent.RoomSettingsChanged -> {
         Timber.tag(TAG)
@@ -775,6 +774,8 @@ constructor(
     lastRole = RoomRole.NONE
     lastSyncActionTime = 0L
     ++currentTrackGeneration
+    supabaseRepository.unsubscribeRoomChat()
+    seenSupabaseChatKeys.clear()
     _chatMessages.value = emptyList()
   }
 
@@ -1835,15 +1836,80 @@ constructor(
     Timber.tag(TAG).d("Host heartbeat stopped")
   }
 
+  private fun startSupabaseRoomChatSync(roomCode: String) {
+    if (roomCode.isBlank()) return
+    seenSupabaseChatKeys.clear()
+    supabaseRepository.subscribeRoomChat(roomCode) { dto ->
+      scope.launch {
+        mergeSupabaseChatDto(dto)
+      }
+    }
+    scope.launch {
+      val history = supabaseRepository.fetchRoomChatHistory(roomCode)
+      history.forEach { dto -> mergeSupabaseChatDto(dto) }
+    }
+  }
+
+  private fun mergeSupabaseChatDto(dto: ListenTogetherChatMessageDto) {
+    if (dto.id.isNotBlank() && !seenSupabaseChatKeys.add("id:${dto.id}")) return
+    if (dto.clientMsgId.isNotBlank() && !seenSupabaseChatKeys.add("client:${dto.clientMsgId}")) return
+    val epochMs =
+      runCatching {
+        if (dto.createdAt.isNotBlank()) Instant.parse(dto.createdAt).toEpochMilli() else System.currentTimeMillis()
+      }.getOrElse { System.currentTimeMillis() }
+    val replyTo =
+      if (!dto.replyToUsername.isNullOrBlank() && !dto.replyToMessage.isNullOrBlank()) {
+        RepliedMessage(username = dto.replyToUsername, message = dto.replyToMessage)
+      } else {
+        null
+      }
+    val payload =
+      ChatMessagePayload(
+        userId = dto.userId,
+        username = dto.username,
+        message = dto.message,
+        timestamp = epochMs,
+        replyTo = replyTo,
+      )
+    mergeIncomingChatMessage(payload, supabaseKey = dto.id.ifBlank { dto.clientMsgId })
+  }
+
+  private fun mergeIncomingChatMessage(incoming: ChatMessagePayload, supabaseKey: String?) {
+    val currentList = _chatMessages.value.toMutableList()
+    val optimisticIndex =
+      currentList.indexOfLast { existing ->
+        (existing.userId == incoming.userId || existing.username == incoming.username) &&
+          existing.message == incoming.message &&
+          kotlin.math.abs(existing.timestamp - incoming.timestamp) < 15_000L
+      }
+    if (optimisticIndex >= 0) {
+      currentList[optimisticIndex] = incoming
+      _chatMessages.value = currentList
+    } else {
+      val next = (currentList + incoming).sortedBy { it.timestamp }
+      _chatMessages.value = next
+    }
+    if (!supabaseKey.isNullOrBlank()) {
+      seenSupabaseChatKeys.add("id:$supabaseKey")
+    }
+  }
+
   fun sendChatMessage(message: String, replyTo: RepliedMessage? = null) {
     val cleanMsg = message.trim()
     if (cleanMsg.isBlank()) return
-    val sent = client.sendChatMessage(cleanMsg, replyTo)
-    if (sent) {
-      val uid = client.userId.value ?: "local_me"
-      val uname =
-        roomState.value?.users?.firstOrNull { it.userId == uid }?.username
-          ?: context.dataStore.get(ListenTogetherUsernameKey, "You").ifBlank { "You" }
+    val roomCode = roomState.value?.roomCode.orEmpty()
+    val relaySent = client.sendChatMessage(cleanMsg, replyTo)
+    val authProfile = (hoverAuthRepository.sessionState.value as? HoverAuthSessionState.Authenticated)?.profile
+    val roomUid = client.userId.value.orEmpty()
+    val uid = authProfile?.uid?.ifBlank { roomUid } ?: roomUid.ifBlank { "local_me" }
+    val uname =
+      roomState.value?.users?.firstOrNull { it.userId == client.userId.value }?.username
+        ?: authProfile?.username?.takeIf { it.isNotBlank() }
+        ?: context.dataStore.get(ListenTogetherUsernameKey, "You").ifBlank { "You" }
+    val avatarUrl = authProfile?.photoUrl.orEmpty()
+    val clientMsgId = UUID.randomUUID().toString()
+
+    if (relaySent || roomCode.isNotBlank()) {
       val optimistic =
         ChatMessagePayload(
           userId = uid,
@@ -1853,6 +1919,26 @@ constructor(
           replyTo = replyTo,
         )
       _chatMessages.value = _chatMessages.value + optimistic
+    }
+
+    if (roomCode.isNotBlank()) {
+      scope.launch {
+        supabaseRepository.sendRoomChatMessage(
+          roomCode = roomCode,
+          userId = uid,
+          username = uname,
+          avatarUrl = avatarUrl,
+          message = cleanMsg,
+          replyToUsername = replyTo?.username,
+          replyToMessage = replyTo?.message,
+          clientMsgId = clientMsgId,
+        ).onSuccess { inserted ->
+          if (inserted.id.isNotBlank()) seenSupabaseChatKeys.add("id:${inserted.id}")
+          seenSupabaseChatKeys.add("client:$clientMsgId")
+        }.onFailure { err ->
+          Timber.tag(TAG).w(err, "Supabase chat fallback failed")
+        }
+      }
     }
   }
 }
