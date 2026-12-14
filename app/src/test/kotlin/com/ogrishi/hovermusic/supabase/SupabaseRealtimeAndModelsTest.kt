@@ -1,17 +1,12 @@
 package com.ogrishi.hovermusic.supabase
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 
-@RunWith(RobolectricTestRunner::class)
 class SupabaseRealtimeAndModelsTest {
 
   @Test
@@ -129,8 +124,6 @@ class SupabaseRealtimeAndModelsTest {
 
   @Test
   fun broadcastSelection_filtersDismissedExpiredAndOutOfRangeVersions() {
-    val context = ApplicationProvider.getApplicationContext<Context>()
-    val repo = SupabaseRepository(context)
     val nowMs = 1_800_000_000_000L
 
     val list =
@@ -161,7 +154,7 @@ class SupabaseRealtimeAndModelsTest {
       )
 
     val selected =
-      repo.selectEligibleBroadcast(
+      SupabaseBroadcastSelector.select(
         candidates = list,
         dismissedIds = setOf("dismissed"),
         versionCode = 172,
@@ -171,7 +164,7 @@ class SupabaseRealtimeAndModelsTest {
     assertEquals("winner", selected?.id)
 
     val none =
-      repo.selectEligibleBroadcast(
+      SupabaseBroadcastSelector.select(
         candidates = listOf(AppBroadcastDto(id = "inactive", title = "X", message = "Y", isActive = false)),
         dismissedIds = emptySet(),
         versionCode = 172,

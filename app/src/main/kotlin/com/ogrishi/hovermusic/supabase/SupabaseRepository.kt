@@ -463,20 +463,12 @@ constructor(
     versionCode: Int,
     nowMs: Long = System.currentTimeMillis(),
   ): AppBroadcastDto? =
-    candidates.firstOrNull { item ->
-      item.id.isNotBlank() &&
-        item.isActive &&
-        item.id !in dismissedIds &&
-        versionCode >= item.minVersionCode &&
-        (item.maxVersionCode == null || versionCode <= item.maxVersionCode) &&
-        !isExpired(item.expiresAt, nowMs)
-    }
-
-  private fun isExpired(expiresAtIso: String?, nowMs: Long): Boolean {
-    if (expiresAtIso.isNullOrBlank()) return false
-    val millis = runCatching { Instant.parse(expiresAtIso).toEpochMilli() }.getOrNull() ?: return false
-    return millis <= nowMs
-  }
+    SupabaseBroadcastSelector.select(
+      candidates = candidates,
+      dismissedIds = dismissedIds,
+      versionCode = versionCode,
+      nowMs = nowMs,
+    )
 
   private fun executePostJson(url: String, jsonBody: String): String {
     val req =
@@ -494,5 +486,28 @@ constructor(
       }
       body
     }
+  }
+}
+
+object SupabaseBroadcastSelector {
+  fun select(
+    candidates: List<AppBroadcastDto>,
+    dismissedIds: Set<String>,
+    versionCode: Int,
+    nowMs: Long = System.currentTimeMillis(),
+  ): AppBroadcastDto? =
+    candidates.firstOrNull { item ->
+      item.id.isNotBlank() &&
+        item.isActive &&
+        item.id !in dismissedIds &&
+        versionCode >= item.minVersionCode &&
+        (item.maxVersionCode == null || versionCode <= item.maxVersionCode) &&
+        !isExpired(item.expiresAt, nowMs)
+    }
+
+  private fun isExpired(expiresAtIso: String?, nowMs: Long): Boolean {
+    if (expiresAtIso.isNullOrBlank()) return false
+    val millis = runCatching { Instant.parse(expiresAtIso).toEpochMilli() }.getOrNull() ?: return false
+    return millis <= nowMs
   }
 }
