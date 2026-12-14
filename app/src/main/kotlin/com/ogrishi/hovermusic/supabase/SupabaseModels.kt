@@ -16,30 +16,37 @@ object SupabasePreferences {
 }
 
 data class SupabaseConfig(
-  val baseUrl: String = BuildConfig.SUPABASE_URL.trim().trimEnd('/'),
-  val anonKey: String = BuildConfig.SUPABASE_ANON_KEY.trim(),
+  val baseUrl: String = BuildConfig.SUPABASE_URL,
+  val anonKey: String = BuildConfig.SUPABASE_ANON_KEY,
 ) {
+  private val normalizedBaseUrl: String = baseUrl.trim().trimEnd('/')
+  private val cleanAnonKey: String = anonKey.trim()
+
   val isConfigured: Boolean
-    get() = baseUrl.startsWith("https://") && anonKey.isNotBlank()
+    get() = normalizedBaseUrl.startsWith("https://") && cleanAnonKey.isNotBlank()
 
-  fun restUrl(tablePath: String): String = "$baseUrl/rest/v1/${tablePath.trimStart('/')}"
+  fun restUrl(tablePath: String): String =
+    "$normalizedBaseUrl/rest/v1/${tablePath.trimStart('/')}"
 
-  fun rpcUrl(functionName: String): String = "$baseUrl/rest/v1/rpc/${functionName.trim()}"
+  fun rpcUrl(functionName: String): String =
+    "$normalizedBaseUrl/rest/v1/rpc/${functionName.trim()}"
 
   fun storageUploadUrl(bucket: String, objectPath: String): String =
-    "$baseUrl/storage/v1/object/${bucket.trim('/')}/${objectPath.trimStart('/')}"
+    "$normalizedBaseUrl/storage/v1/object/${bucket.trim('/')}/${objectPath.trimStart('/')}"
 
   fun storagePublicUrl(bucket: String, objectPath: String): String =
-    "$baseUrl/storage/v1/object/public/${bucket.trim('/')}/${objectPath.trimStart('/')}"
+    "$normalizedBaseUrl/storage/v1/object/public/${bucket.trim('/')}/${objectPath.trimStart('/')}"
 
   fun realtimeWebSocketUrl(): String {
     val wsBase =
       when {
-        baseUrl.startsWith("https://") -> "wss://" + baseUrl.removePrefix("https://")
-        baseUrl.startsWith("http://") -> "ws://" + baseUrl.removePrefix("http://")
-        else -> baseUrl
+        normalizedBaseUrl.startsWith("https://") ->
+          "wss://" + normalizedBaseUrl.removePrefix("https://")
+        normalizedBaseUrl.startsWith("http://") ->
+          "ws://" + normalizedBaseUrl.removePrefix("http://")
+        else -> normalizedBaseUrl
       }.trimEnd('/')
-    return "$wsBase/realtime/v1/websocket?apikey=$anonKey&vsn=1.0.0"
+    return "$wsBase/realtime/v1/websocket?apikey=$cleanAnonKey&vsn=1.0.0"
   }
 }
 
