@@ -8,6 +8,7 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import com.music.innertube.YouTube
 import com.music.innertube.models.WatchEndpoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.ogrishi.hovermusic.constants.ListenTogetherSmartResyncKey
@@ -19,6 +20,7 @@ import com.ogrishi.hovermusic.extensions.toMediaItem
 import com.ogrishi.hovermusic.models.MediaMetadata
 import com.ogrishi.hovermusic.models.MediaMetadata.Album
 import com.ogrishi.hovermusic.models.MediaMetadata.Artist
+import com.ogrishi.hovermusic.models.toMediaMetadata
 import com.ogrishi.hovermusic.playback.PlayerConnection
 import com.ogrishi.hovermusic.playback.queues.YouTubeQueue
 import com.ogrishi.hovermusic.utils.dataStore
