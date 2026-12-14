@@ -75,7 +75,7 @@ android {
       (localProperties.getProperty("SUPABASE_ANON_KEY")
         ?: project.findProperty("SUPABASE_ANON_KEY")?.toString()
         ?: System.getenv("SUPABASE_ANON_KEY")
-        ?: "")
+        ?: "sb_publishable_nZ0Br2Bom4zmUCnzaFc9rA_OFpQlyoU")
         .trim()
     buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
     buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
