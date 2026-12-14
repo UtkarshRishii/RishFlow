@@ -244,7 +244,7 @@ fun AccountSettingsScreen(
               onClick = { navController.navigate("listen_together") },
             ),
             Material3SettingsItem(
-              icon = painterResource(R.drawable.devices),
+              icon = painterResource(R.drawable.ic_echo_connect),
               title = { Text("Hover Connect") },
               description = { Text("Handoff & control playback across your local devices") },
               onClick = { navController.navigate("settings/echo_connect") },

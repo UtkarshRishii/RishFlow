@@ -811,7 +811,7 @@ private fun RoomStatusCard(
         ) {
           Column(modifier = Modifier.weight(1f)) {
             Text(
-              text = stringResource(R.string.allow_participant_control),
+              text = stringResource(R.string.listen_together_allow_participant_control),
               style = MaterialTheme.typography.titleSmall,
               fontWeight = FontWeight.SemiBold,
             )
