@@ -28,19 +28,25 @@ data class ListenTogetherServer(
 object ListenTogetherServers {
   private const val TAG = "ListenTogetherServers"
   internal const val SERVER_JSON_URL =
-    "https://raw.githubusercontent.com/EchoMusicApp/Echo-Music/refs/heads/main/app/server.json"
+    "https://raw.githubusercontent.com/UtkarshRishii/RishFlow/main/app/server.json"
 
-  private const val DEFAULT_REMOTE_NAME = "Hugging Face Sync"
+  private const val DEFAULT_REMOTE_NAME = "Hover Sync Cloud"
   private const val DEFAULT_REMOTE_URL = "wss://devilmi-vivi-music-listen-together.hf.space"
-  private const val DEFAULT_REMOTE_REGION = "Global - VIVIDH"
+  private const val DEFAULT_REMOTE_REGION = "Global"
 
   internal val FALLBACK_SERVERS =
     listOf(
       ListenTogetherServer(
-        name = "Metrolist Server",
+        name = "Hover Sync Primary",
         url = "wss://metroserverx.meowery.eu/ws",
-        location = "Poland",
-        operator = "Metrolist",
+        location = "Europe",
+        operator = "Hover Music",
+      ),
+      ListenTogetherServer(
+        name = "Hover Sync Global",
+        url = "wss://devilmi-vivi-music-listen-together.hf.space",
+        location = "Global",
+        operator = "Hover Music",
       ),
     )
 

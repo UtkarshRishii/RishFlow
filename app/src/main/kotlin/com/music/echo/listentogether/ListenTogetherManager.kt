@@ -90,6 +90,10 @@ constructor(
 
   private var bufferCompleteReceivedForTrack: String? = null
 
+  @Volatile private var hostIntendedPlaying = false
+
+  private var bufferFallbackJob: Job? = null
+
   val connectionState = client.connectionState
   val roomState = client.roomState
   val role = client.role
@@ -468,15 +472,40 @@ constructor(
         Timber.tag(TAG).d("Join approved for room: ${event.roomCode}")
 
         saveMuteStateOnJoin()
+        val state = event.state
+        hostIntendedPlaying = state.isPlaying
+        val adjustedPos =
+          if (state.isPlaying && state.lastUpdate > 0L) {
+            state.position + kotlin.math.max(0L, System.currentTimeMillis() - state.lastUpdate)
+          } else {
+            state.position
+          }
 
         applyPlaybackState(
-          currentTrack = event.state.currentTrack,
-          isPlaying = event.state.isPlaying,
-          position = event.state.position,
-          queue = event.state.queue,
+          currentTrack = state.currentTrack,
+          isPlaying = state.isPlaying,
+          position = adjustedPos,
+          queue = state.queue,
+          bypassBuffer = true,
         )
-        applyHostVolumeIfNeeded(event.state.volume)
+        applyHostVolumeIfNeeded(state.volume)
         updateGuestMuteState()
+
+        if (state.isPlaying && state.currentTrack != null) {
+          scope.launch(Dispatchers.Main) {
+            delay(1400L)
+            if (isGuestPlaybackRestricted && hostIntendedPlaying) {
+              val player = playerConnection?.player
+              if (player != null && !player.playWhenReady) {
+                Timber.tag(TAG).d("[SYNC] Auto-starting joined guest playback after settle")
+                isSyncing = true
+                playerConnection?.play()
+                delay(150L)
+                isSyncing = false
+              }
+            }
+          }
+        }
       }
       is ListenTogetherEvent.PlaybackSync -> {
         Timber.tag(TAG).d("PlaybackSync received: ${event.action.action}")
@@ -491,13 +520,16 @@ constructor(
             val connection = playerConnection
             val player = connection?.player
             player?.currentMetadata?.let { metadata ->
-              Timber.tag(TAG)
-                .d("[SYNC] Sending current track to newly joined user: ${metadata.title}")
-              sendTrackChangeInternal(metadata)
+              val roomTrackId = roomState.value?.currentTrack?.id
+              if (roomTrackId != metadata.id) {
+                Timber.tag(TAG)
+                  .d("[SYNC] Sending missing track to newly joined room state: ${metadata.title}")
+                sendTrackChangeInternal(metadata)
+              }
 
               if (player.playWhenReady) {
                 val pos = player.currentPosition
-                Timber.tag(TAG).d("[SYNC] Host playing, sending PLAY at $pos for new joiner")
+                Timber.tag(TAG).d("[SYNC] Host playing, sending PLAY heartbeat at $pos for new joiner")
                 client.sendPlaybackAction(PlaybackActions.PLAY, position = pos)
               }
             }
@@ -682,6 +714,9 @@ constructor(
     lastSyncedIsPlaying = null
     lastSyncedTrackId = null
     bufferingTrackId = null
+    hostIntendedPlaying = false
+    bufferFallbackJob?.cancel()
+    bufferFallbackJob = null
     isSyncing = false
     bufferCompleteReceivedForTrack = null
     lastRole = RoomRole.NONE
@@ -735,6 +770,20 @@ constructor(
     connection.service.playerVolume.value = target
   }
 
+  private fun scheduleBufferFallback(trackId: String) {
+    bufferFallbackJob?.cancel()
+    bufferFallbackJob =
+      scope.launch(Dispatchers.Main) {
+        delay(1200L)
+        if (!isHost && bufferingTrackId == trackId && bufferCompleteReceivedForTrack != trackId) {
+          Timber.tag(TAG)
+            .d("Buffer fallback triggered for track=$trackId (auto-starting multi-user sync)")
+          bufferCompleteReceivedForTrack = trackId
+          applyPendingSyncIfReady()
+        }
+      }
+  }
+
   private fun applyPendingSyncIfReady() {
     val pending = pendingSyncState ?: return
     val pendingTrackId = pending.currentTrack?.id ?: bufferingTrackId ?: return
@@ -742,18 +791,27 @@ constructor(
 
     if (completeForTrack != pendingTrackId) return
 
+    bufferFallbackJob?.cancel()
+    bufferFallbackJob = null
+
     val connection = playerConnection ?: return
     val player = connection.player
 
+    val willPlay = hostIntendedPlaying || pending.isPlaying
+    val targetPos =
+      if (willPlay && pending.lastUpdate > 0L) {
+        pending.position + kotlin.math.max(0L, System.currentTimeMillis() - pending.lastUpdate)
+      } else {
+        pending.position
+      }
+
     Timber.tag(TAG)
       .d(
-        "Applying pending sync: track=$pendingTrackId, pos=${pending.position}, play=${pending.isPlaying}",
+        "Applying pending sync: track=$pendingTrackId, pos=$targetPos, play=$willPlay",
       )
     isSyncing = true
 
-    val targetPos = pending.position
     val posDiff = kotlin.math.abs(player.currentPosition - targetPos)
-    val willPlay = pending.isPlaying
 
     val tolerance =
       if (willPlay && player.playWhenReady) PLAYBACK_POSITION_TOLERANCE_MS
@@ -769,10 +827,10 @@ constructor(
       Timber.tag(TAG).d("Applying pending sync: skipping seek (diff ${posDiff}ms < ${tolerance}ms)")
     }
 
-    if (willPlay && !player.playWhenReady) {
-      Timber.tag(TAG).d("Applying pending sync: starting playback")
+    if (willPlay) {
+      Timber.tag(TAG).d("Applying pending sync: starting playback (playWhenReady=true)")
       connection.play()
-    } else if (!willPlay && player.playWhenReady) {
+    } else if (player.playWhenReady) {
       Timber.tag(TAG).d("Applying pending sync: pausing playback")
       connection.pause()
     }
@@ -802,6 +860,7 @@ constructor(
     try {
       when (action.action) {
         PlaybackActions.PLAY -> {
+          hostIntendedPlaying = true
           val basePos = action.position ?: 0L
           val now = System.currentTimeMillis()
           val adjustedPos =
@@ -822,6 +881,7 @@ constructor(
                   ))
                 .copy(isPlaying = true, position = adjustedPos, lastUpdate = now)
             applyPendingSyncIfReady()
+            isSyncing = false
             return
           }
 
@@ -867,6 +927,7 @@ constructor(
           lastSyncActionTime = now
         }
         PlaybackActions.PAUSE -> {
+          hostIntendedPlaying = false
           val pos = action.position ?: 0L
           val now = System.currentTimeMillis()
 
@@ -943,19 +1004,25 @@ constructor(
 
             lastSyncActionTime = 0L
 
+            if (player.currentMediaItem?.mediaId == track.id) {
+              Timber.tag(TAG).d("Guest already has track ${track.id} loaded; skipping full reload")
+              isSyncing = false
+              return@let
+            }
+
+            val shouldAutoPlay = hostIntendedPlaying || player.playWhenReady
             if (action.queue != null && action.queue.isNotEmpty()) {
               val queueTitle = action.queueTitle
               applyPlaybackState(
                 currentTrack = track,
-                isPlaying = false,
+                isPlaying = shouldAutoPlay,
                 position = 0,
                 queue = action.queue,
                 queueTitle = queueTitle,
               )
             } else {
-
               bufferingTrackId = track.id
-              syncToTrack(track, false, 0)
+              syncToTrack(track, shouldAutoPlay, 0)
             }
           }
         }
@@ -1092,8 +1159,9 @@ constructor(
 
   private fun handleSyncState(state: SyncStatePayload) {
     val now = System.currentTimeMillis()
+    hostIntendedPlaying = state.isPlaying
     val adjustedPos =
-      if (state.isPlaying) {
+      if (state.isPlaying && state.lastUpdate > 0L) {
         state.position + kotlin.math.max(0L, now - state.lastUpdate)
       } else {
         state.position
@@ -1103,6 +1171,28 @@ constructor(
       .d(
         "handleSyncState: playing=${state.isPlaying}, pos=${state.position} -> adj=$adjustedPos, track=${state.currentTrack?.id}",
       )
+
+    val connection = playerConnection
+    val player = connection?.player
+    val currentId = player?.currentMediaItem?.mediaId
+    if (player != null && state.currentTrack != null && currentId == state.currentTrack.id) {
+      isSyncing = true
+      val diff = kotlin.math.abs(player.currentPosition - adjustedPos)
+      if (diff > PLAYBACK_POSITION_TOLERANCE_MS) {
+        connection.seekTo(adjustedPos)
+      }
+      if (state.isPlaying && !player.playWhenReady) {
+        connection.play()
+      } else if (!state.isPlaying && player.playWhenReady) {
+        connection.pause()
+      }
+      scope.launch {
+        delay(150L)
+        isSyncing = false
+      }
+      applyHostVolumeIfNeeded(state.volume)
+      return
+    }
 
     applyPlaybackState(
       currentTrack = state.currentTrack,
@@ -1227,39 +1317,39 @@ constructor(
           Timber.tag(TAG).d("Bypass buffer: immediately applying play=$isPlaying at pos=$position")
 
           var attempts = 0
-          while (player.playbackState != Player.STATE_READY && attempts < 100) {
+          while (player.playbackState != Player.STATE_READY && attempts < 40) {
             delay(50)
             attempts++
           }
           if (player.playbackState == Player.STATE_READY) {
             Timber.tag(TAG).d("Player ready after ${attempts * 50}ms, seeking to $position")
             player.seekTo(position)
-            if (isPlaying) {
-              connection.play()
-              Timber.tag(TAG).d("Bypass: PLAY issued")
-            } else {
-              connection.pause()
-              Timber.tag(TAG).d("Bypass: PAUSE issued")
-            }
           } else {
-            Timber.tag(TAG).w("Player not ready after 5s timeout during bypass sync")
+            Timber.tag(TAG).d("Player still preparing after ${attempts * 50}ms; queuing playWhenReady=$isPlaying")
+          }
+          if (isPlaying || hostIntendedPlaying) {
+            connection.play()
+            Timber.tag(TAG).d("Bypass: PLAY issued")
+          } else {
+            connection.pause()
+            Timber.tag(TAG).d("Bypass: PAUSE issued")
           }
 
           pendingSyncState = null
           bufferingTrackId = null
           bufferCompleteReceivedForTrack = null
+          bufferFallbackJob?.cancel()
         } else {
-
-          connection.pause()
           pendingSyncState =
             SyncStatePayload(
               currentTrack = currentTrack,
-              isPlaying = isPlaying,
+              isPlaying = isPlaying || hostIntendedPlaying,
               position = position,
               lastUpdate = System.currentTimeMillis(),
             )
           applyPendingSyncIfReady()
           client.sendBufferReady(currentTrack.id)
+          scheduleBufferFallback(currentTrack.id)
         }
       } catch (e: Exception) {
         Timber.tag(TAG).e(e, "Error applying playback state")
@@ -1355,12 +1445,10 @@ constructor(
                   waitCount++
                 }
 
-                connection.pause()
-
                 pendingSyncState =
                   SyncStatePayload(
                     currentTrack = track,
-                    isPlaying = shouldPlay,
+                    isPlaying = shouldPlay || hostIntendedPlaying,
                     position = position,
                     lastUpdate = System.currentTimeMillis(),
                   )
@@ -1368,9 +1456,10 @@ constructor(
                 applyPendingSyncIfReady()
 
                 client.sendBufferReady(track.id)
+                scheduleBufferFallback(track.id)
                 Timber.tag(TAG)
                   .d(
-                    "Sent buffer ready for ${track.id}, pending sync stored: pos=$position, play=$shouldPlay",
+                    "Sent buffer ready for ${track.id}, pending sync stored: pos=$position, play=${shouldPlay || hostIntendedPlaying}",
                   )
 
                 delay(100)
@@ -1611,7 +1700,7 @@ constructor(
     if (heartbeatJob?.isActive == true) return
     heartbeatJob = scope.launch {
       while (heartbeatJob?.isActive == true && isInRoom && isHost) {
-        delay(10000L)
+        delay(5000L)
         playerConnection?.player?.let { player ->
           if (player.playWhenReady && player.playbackState == Player.STATE_READY) {
             val pos = player.currentPosition
@@ -1621,7 +1710,7 @@ constructor(
         }
       }
     }
-    Timber.tag(TAG).d("Host heartbeat started (10s interval)")
+    Timber.tag(TAG).d("Host heartbeat started (5s interval)")
   }
 
   private fun stopHeartbeat() {

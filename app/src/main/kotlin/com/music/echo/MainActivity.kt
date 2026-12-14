@@ -28,7 +28,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -186,11 +188,6 @@ import echo.music.iad1tya.constants.UseNewMiniPlayerDesignKey
 import echo.music.iad1tya.db.MusicDatabase
 import echo.music.iad1tya.db.entities.SearchHistory
 import echo.music.iad1tya.echomusic.AudioDeviceBottomSheet
-import echo.music.iad1tya.echomusic.UpdateNotificationHelper
-import echo.music.iad1tya.echomusic.updater.checkForUpdate
-import echo.music.iad1tya.echomusic.updater.getAutoUpdateCheckSetting
-import echo.music.iad1tya.echomusic.updater.getUpdateNotificationsSetting
-import echo.music.iad1tya.echomusic.updater.saveUpdateAvailableState
 import echo.music.iad1tya.extensions.toEnum
 import echo.music.iad1tya.models.toMediaMetadata
 import echo.music.iad1tya.playback.DownloadUtil
@@ -532,79 +529,14 @@ class MainActivity : ComponentActivity() {
         ?: remember { mutableStateOf(false) }
     val enableHighRefreshRate by rememberPreference(EnableHighRefreshRateKey, defaultValue = true)
     val context = LocalContext.current
-    var showUpdateDialog by remember { androidx.compose.runtime.mutableStateOf(false) }
-    var availableUpdateVersion by remember { androidx.compose.runtime.mutableStateOf("") }
-    var availableUpdateChangelog by remember {
-      androidx.compose.runtime.mutableStateOf<
-        List<echo.music.iad1tya.echomusic.updater.ChangelogSection>,
-      >(
-        emptyList(),
-      )
-    }
-    var availableUpdateDescription by remember {
-      androidx.compose.runtime.mutableStateOf<String?>(null)
-    }
-    var whatsNewInfo by remember {
-      androidx.compose.runtime.mutableStateOf<echo.music.iad1tya.echomusic.updater.WhatsNewInfo?>(
-        null,
-      )
-    }
 
     LaunchedEffect(Unit) {
-      val currentVersion = BuildConfig.VERSION_NAME
-      val lastSeenVersion =
-        echo.music.iad1tya.echomusic.updater.getLastSeenChangelogVersion(context)
-
-      if (lastSeenVersion.isEmpty() || lastSeenVersion != currentVersion) {
-        // Run migrations for fresh installs and updates
+      val prefs = context.dataStore.data.first()
+      if (!prefs.contains(echo.music.iad1tya.constants.ForceOpusKey)) {
         context.dataStore.edit { preferences ->
           preferences[echo.music.iad1tya.constants.ForceOpusKey] = true
           preferences[echo.music.iad1tya.constants.EnableCronetKey] = true
         }
-      }
-
-      if (lastSeenVersion.isEmpty()) {
-        // Fresh install, not an update — nothing "new" to show, so mark this
-        // version seen right away rather than waiting on a dialog dismissal.
-        echo.music.iad1tya.echomusic.updater.saveLastSeenChangelogVersion(context, currentVersion)
-      } else if (lastSeenVersion != currentVersion) {
-        // Only mark the version seen once its changelog is actually shown (see
-        // onDismiss below) — if the fetch fails here, retry on the next launch
-        // instead of losing that version's release notes forever.
-        whatsNewInfo = echo.music.iad1tya.echomusic.updater.fetchChangelogForVersion(currentVersion)
-      }
-    }
-
-    LaunchedEffect(Unit) {
-      val prefs = context.dataStore.data.first()
-
-      if (getAutoUpdateCheckSetting(context)) {
-
-        delay(2000L)
-        checkForUpdate(
-          context = context,
-          onSuccess = { latestVersion, isAvailable, changelog, _, _, description, _, _ ->
-            val currentVersion = BuildConfig.VERSION_NAME
-            Log.d(
-              "UpdateCheck",
-              "Startup check success. Latest: $latestVersion, Current: $currentVersion, isAvailable: $isAvailable",
-            )
-            saveUpdateAvailableState(context, isAvailable)
-
-            if (isAvailable) {
-              availableUpdateVersion = latestVersion
-              availableUpdateChangelog = changelog
-              availableUpdateDescription = description
-              showUpdateDialog = true
-            }
-
-            if (isAvailable && getUpdateNotificationsSetting(context)) {
-              Log.d("UpdateCheck", "Posting update notification for $latestVersion")
-              UpdateNotificationHelper.showUpdateNotification(context, latestVersion)
-            }
-          },
-          onError = { Log.e("UpdateCheck", "Startup check failed") },
-        )
       }
     }
 
@@ -647,7 +579,7 @@ class MainActivity : ComponentActivity() {
 
             val notification =
               androidx.core.app.NotificationCompat.Builder(context, channelId)
-                .setSmallIcon(R.drawable.echomusicnotification) // Use correct transparent echo icon
+                .setSmallIcon(R.drawable.ic_launcher_nobg)
                 .setContentTitle("Happy Birthday OG RISHI!")
                 .setContentText("Today is the developer's birthday!")
                 .setLargeIcon(bitmap)
@@ -792,28 +724,6 @@ class MainActivity : ComponentActivity() {
 
       val hapticHelper = rememberHapticHelper()
 
-      if (showUpdateDialog) {
-        echo.music.iad1tya.echomusic.component.UpdateAvailableDialog(
-          version = availableUpdateVersion,
-          changelog = availableUpdateChangelog,
-          description = availableUpdateDescription,
-          onDismiss = { showUpdateDialog = false },
-        )
-      } else {
-        whatsNewInfo?.let { info ->
-          echo.music.iad1tya.echomusic.updater.WhatsNewDialog(
-            version = BuildConfig.VERSION_NAME,
-            info = info,
-            onDismiss = {
-              echo.music.iad1tya.echomusic.updater.saveLastSeenChangelogVersion(
-                context,
-                BuildConfig.VERSION_NAME,
-              )
-              whatsNewInfo = null
-            },
-          )
-        }
-      }
       BoxWithConstraints(
         modifier =
           Modifier.fillMaxSize()
@@ -1387,12 +1297,51 @@ class MainActivity : ComponentActivity() {
           Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
+              val useTopNavGlass = glassEffectConfig.isEnabledFor(GlassComponent.NAV_BAR)
               AnimatedVisibility(
                 visible = shouldShowTopBar,
-                enter = fadeIn(animationSpec = tween(durationMillis = 300)),
-                exit = fadeOut(animationSpec = tween(durationMillis = 200)),
+                enter =
+                  slideInVertically(
+                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                    initialOffsetY = { -it / 2 },
+                  ) + fadeIn(animationSpec = tween(240)),
+                exit =
+                  slideOutVertically(
+                    animationSpec = tween(200),
+                    targetOffsetY = { -it / 2 },
+                  ) + fadeOut(animationSpec = tween(180)),
               ) {
-                Row {
+                Box(
+                  modifier =
+                    Modifier.fillMaxWidth()
+                      .then(
+                        if (useTopNavGlass) {
+                          Modifier.liquidGlass(
+                            config = glassEffectConfig,
+                            shape = RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp),
+                            applyEdgeEffects = true,
+                          )
+                        } else {
+                          Modifier
+                        },
+                      )
+                      .background(
+                        Brush.verticalGradient(
+                          colors =
+                            listOf(
+                              baseBg.copy(alpha = if (useTopNavGlass) 0.78f else 0.96f),
+                              baseBg.copy(alpha = if (useTopNavGlass) 0.62f else 0.94f),
+                              baseBg.copy(alpha = if (useTopNavGlass) 0.42f else 0.88f),
+                            ),
+                        ),
+                        shape = RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp),
+                      )
+                      .border(
+                        width = 0.6.dp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                        shape = RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp),
+                      ),
+                ) {
                   TopAppBar(
                     title = {
                       Text(
@@ -1400,9 +1349,10 @@ class MainActivity : ComponentActivity() {
                         style =
                           MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 28.sp,
-                            letterSpacing = (-0.6).sp,
+                            fontSize = 26.sp,
+                            letterSpacing = (-0.5).sp,
                           ),
+                        maxLines = 1,
                       )
                     },
                     actions = {
@@ -1410,23 +1360,26 @@ class MainActivity : ComponentActivity() {
                         IconButton(
                           onClick = { navController.navigate("listen_together_from_topbar") },
                         ) {
-                          Icon(
-                            painter = painterResource(R.drawable.group_outlined),
-                            contentDescription = stringResource(R.string.together),
-                          )
+                          Box(
+                            modifier =
+                              Modifier.size(34.dp)
+                                .hoverFrostedGlass(shape = CircleShape, elevated = true),
+                            contentAlignment = Alignment.Center,
+                          ) {
+                            Icon(
+                              painter = painterResource(R.drawable.group_outlined),
+                              contentDescription = stringResource(R.string.together),
+                              tint = MaterialTheme.colorScheme.onSurface,
+                              modifier = Modifier.size(18.dp),
+                            )
+                          }
                         }
                       }
                       IconButton(onClick = { navController.navigate("settings") }) {
                         Box(
                           modifier =
-                            Modifier.size(32.dp)
-                              .clip(CircleShape)
-                              .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                              .border(
-                                width = 0.75.dp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
-                                shape = CircleShape,
-                              ),
+                            Modifier.size(34.dp)
+                              .hoverFrostedGlass(shape = CircleShape, elevated = true),
                           contentAlignment = Alignment.Center,
                         ) {
                           Icon(
@@ -1450,12 +1403,10 @@ class MainActivity : ComponentActivity() {
                         Box(
                           modifier =
                             Modifier.size(34.dp)
-                              .clip(CircleShape)
-                              .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
-                              .border(
-                                width = 1.dp,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                              .hoverFrostedGlass(
                                 shape = CircleShape,
+                                elevated = true,
+                                accentTint = MaterialTheme.colorScheme.primary,
                               ),
                           contentAlignment = Alignment.Center,
                         ) {
@@ -1480,9 +1431,7 @@ class MainActivity : ComponentActivity() {
                     colors =
                       TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent,
-                        scrolledContainerColor =
-                          if (pureBlack) Color.Black.copy(alpha = 0.92f)
-                          else MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                        scrolledContainerColor = Color.Transparent,
                         titleContentColor = MaterialTheme.colorScheme.onSurface,
                         actionIconContentColor = MaterialTheme.colorScheme.onSurface,
                         navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
@@ -1790,7 +1739,7 @@ class MainActivity : ComponentActivity() {
                   }
                 }
 
-              if (showRail && currentRoute != "update") {
+              if (showRail) {
                 AppNavigationRail(
                   navigationItems = navigationItems,
                   currentRoute = currentRoute,
@@ -2185,7 +2134,7 @@ class MainActivity : ComponentActivity() {
         val videoId =
           when {
             path == "watch" -> uri.getQueryParameter("v")
-            uri.host == "youtu.be" || uri.host == "share.echomusic.fun" ->
+            uri.host == "youtu.be" || uri.host == "share.hovermusic.app" ->
               uri.pathSegments.firstOrNull()
             else -> null
           }

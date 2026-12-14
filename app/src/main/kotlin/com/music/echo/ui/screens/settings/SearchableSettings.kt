@@ -40,12 +40,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "settings/account",
     ),
     SearchableSetting(
-      stringResource(R.string.advanced_login),
-      stringResource(R.string.advanced_login_desc),
-      "Account",
-      "settings/account",
-    ),
-    SearchableSetting(
       stringResource(R.string.ai_api_key),
       stringResource(R.string.ai_api_key_desc),
       "AI Lyrics Translation",
@@ -232,12 +226,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "settings/content",
     ),
     SearchableSetting(
-      stringResource(R.string.app_updates_title),
-      stringResource(R.string.app_updates_title_desc),
-      "System Update",
-      "settings/update",
-    ),
-    SearchableSetting(
       stringResource(R.string.appearance),
       stringResource(R.string.appearance_desc),
       "Appearance",
@@ -392,12 +380,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       stringResource(R.string.clear_all_downloads_desc),
       "Storage",
       "settings/storage",
-    ),
-    SearchableSetting(
-      stringResource(R.string.clear_downloaded_updates),
-      stringResource(R.string.clear_downloaded_updates_desc),
-      "System Update",
-      "settings/update",
     ),
     SearchableSetting(
       stringResource(R.string.clear_downloads_dialog),
@@ -1343,12 +1325,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "settings/content",
     ),
     SearchableSetting(
-      stringResource(R.string.system_update),
-      stringResource(R.string.system_update_desc),
-      "System Update",
-      "settings/update",
-    ),
-    SearchableSetting(
       stringResource(R.string.tertiary_color_style),
       stringResource(R.string.tertiary_color_style_desc),
       "Appearance",
@@ -1379,40 +1355,10 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "settings/appearance",
     ),
     SearchableSetting(
-      stringResource(R.string.token_hidden),
-      stringResource(R.string.token_hidden_desc),
-      "Account",
-      "settings/account",
-    ),
-    SearchableSetting(
-      stringResource(R.string.token_shown),
-      stringResource(R.string.token_shown_desc),
-      "Account",
-      "settings/account",
-    ),
-    SearchableSetting(
       stringResource(R.string.top_length),
       stringResource(R.string.top_length_desc),
       "Content",
       "settings/content",
-    ),
-    SearchableSetting(
-      stringResource(R.string.update_available),
-      stringResource(R.string.update_available_desc),
-      "System Update",
-      "settings/update",
-    ),
-    SearchableSetting(
-      stringResource(R.string.update_settings_title),
-      stringResource(R.string.update_settings_title_desc),
-      "System Update",
-      "settings/update",
-    ),
-    SearchableSetting(
-      stringResource(R.string.version),
-      stringResource(R.string.version_desc),
-      "System Update",
-      "settings/update",
     ),
     SearchableSetting(
       stringResource(R.string.wavy),
@@ -1452,32 +1398,8 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
     ),
     SearchableSetting("Apple Music Inspired", null, "Appearance", "settings/appearance"),
     SearchableSetting(
-      stringResource(R.string.version, BuildConfig.VERSION_NAME),
-      stringResource(R.string.version_desc),
-      "System Update",
-      "settings/update",
-    ),
-    SearchableSetting(
       stringResource(R.string.discord_integration),
       stringResource(R.string.discord_integration_desc),
-      "Account",
-      "settings/account",
-    ),
-    SearchableSetting(
-      stringResource(R.string.lastfm_integration),
-      stringResource(R.string.lastfm_integration_desc),
-      "Account",
-      "settings/account",
-    ),
-    SearchableSetting(
-      stringResource(R.string.listenbrainz_scrobbling),
-      stringResource(R.string.listenbrainz_scrobbling_desc),
-      "Account",
-      "settings/account",
-    ),
-    SearchableSetting(
-      stringResource(R.string.set_listenbrainz_token),
-      stringResource(R.string.set_listenbrainz_token_desc),
       "Account",
       "settings/account",
     ),
@@ -1514,42 +1436,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
     SearchableSetting("Button 2 Label", null, "Discord", "settings/discord/experimental"),
     SearchableSetting("Button 2 URL Source", null, "Discord", "settings/discord/experimental"),
     SearchableSetting("Button 2 Custom URL", null, "Discord", "settings/discord/experimental"),
-    SearchableSetting(
-      stringResource(R.string.enable_scrobbling),
-      stringResource(R.string.enable_scrobbling_desc),
-      "Last.fm",
-      "settings/lastfm",
-    ),
-    SearchableSetting(
-      stringResource(R.string.lastfm_now_playing),
-      stringResource(R.string.lastfm_now_playing_desc),
-      "Last.fm",
-      "settings/lastfm",
-    ),
-    SearchableSetting(
-      stringResource(R.string.last_fm_send_likes),
-      stringResource(R.string.last_fm_send_likes_desc),
-      "Last.fm",
-      "settings/lastfm",
-    ),
-    SearchableSetting(
-      stringResource(R.string.scrobble_min_track_duration),
-      stringResource(R.string.scrobble_min_track_duration_desc),
-      "Last.fm",
-      "settings/lastfm",
-    ),
-    SearchableSetting(
-      stringResource(R.string.scrobble_delay_percent),
-      stringResource(R.string.scrobble_delay_percent_desc),
-      "Last.fm",
-      "settings/lastfm",
-    ),
-    SearchableSetting(
-      stringResource(R.string.scrobble_delay_minutes),
-      stringResource(R.string.scrobble_delay_minutes_desc),
-      "Last.fm",
-      "settings/lastfm",
-    ),
     SearchableSetting("Import", null, "Backup & Restore", "settings/backup_restore"),
     SearchableSetting(
       "DeepL ${stringResource(R.string.ai_api_key)}",
@@ -1788,12 +1674,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "Player and audio",
       "settings/player",
     ),
-    SearchableSetting(
-      stringResource(R.string.token_adv_login_description),
-      null,
-      "Account",
-      "settings/account",
-    ),
 
     // Hardcoded Settings Missed by Generator
     SearchableSetting(
@@ -1961,7 +1841,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
     SearchableSetting("Add another account", null, "Account", "settings/account"),
     SearchableSetting("Edit Discord Profile", null, "Discord", "settings/discord"),
     SearchableSetting(stringResource(R.string.preview), null, "Discord", "settings/discord"),
-    SearchableSetting(stringResource(R.string.not_logged_in), null, "LastFM", "settings/lastfm"),
 
     // App Icon Settings
     SearchableSetting(
@@ -2642,18 +2521,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
           stringResource(R.string.spotify_recommendation_login_required),
           "Content",
           "settings/content",
-        ),
-        SearchableSetting(
-          "Changelog",
-          "View latest app updates and release notes",
-          "About",
-          "settings/changelog",
-        ),
-        SearchableSetting(
-          "Commits",
-          "View recent git commit history and changes",
-          "About",
-          "settings/commits",
         ),
         SearchableSetting(
           "Create from Taste",

@@ -37,17 +37,12 @@ import com.music.innertube.utils.parseCookieString
 import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.*
-import echo.music.iad1tya.constants.SavedAccountsKey
-import echo.music.iad1tya.models.AccountData
 import echo.music.iad1tya.ui.component.*
 import echo.music.iad1tya.ui.utils.backToMain
 import echo.music.iad1tya.utils.rememberPreference
 import echo.music.iad1tya.viewmodels.AccountSettingsViewModel
 import echo.music.iad1tya.viewmodels.HomeViewModel
 import kotlinx.coroutines.launch
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -61,21 +56,9 @@ fun AccountSettingsScreen(
   val context = LocalContext.current
   val uriHandler = LocalUriHandler.current
 
-  val (accountNamePref, _) = rememberPreference(AccountNameKey, "")
-  val (accountEmail, _) = rememberPreference(AccountEmailKey, "")
-  val (accountChannelHandle, _) = rememberPreference(AccountChannelHandleKey, "")
   val (innerTubeCookie, onInnerTubeCookieChange) = rememberPreference(InnerTubeCookieKey, "")
-  val (visitorData, _) = rememberPreference(VisitorDataKey, "")
-  val (dataSyncId, _) = rememberPreference(DataSyncIdKey, "")
-  val (savedAccountsJson, onSavedAccountsJsonChange) = rememberPreference(SavedAccountsKey, "[]")
-
-  val (listenBrainzEnabled, onListenBrainzEnabledChange) =
-    rememberPreference(ListenBrainzEnabledKey, false)
-  val (listenBrainzToken, onListenBrainzTokenChange) = rememberPreference(ListenBrainzTokenKey, "")
 
   val isLoggedIn = remember(innerTubeCookie) { "SAPISID" in parseCookieString(innerTubeCookie) }
-  val (useLoginForBrowse, onUseLoginForBrowseChange) = rememberPreference(UseLoginForBrowse, true)
-  val (ytmSync, onYtmSyncChange) = rememberPreference(YtmSyncKey, true)
 
   val homeViewModel: HomeViewModel = hiltViewModel()
   val accountSettingsViewModel: AccountSettingsViewModel = hiltViewModel()
@@ -91,27 +74,7 @@ fun AccountSettingsScreen(
   val hoverSessionState by hoverAuthRepository.sessionState.collectAsState()
   val coroutineScope = rememberCoroutineScope()
 
-  val cloudEntryPoint = remember {
-    dagger.hilt.android.EntryPointAccessors.fromApplication(
-      context.applicationContext,
-      com.music.echo.cloud.CloudEntryPoint::class.java,
-    )
-  }
-  val navidromeRepo = remember { cloudEntryPoint.navidromeRepository() }
-  val jellyfinRepo = remember { cloudEntryPoint.jellyfinRepository() }
-
-  val navidromeConnected by navidromeRepo.isLoggedInFlow.collectAsState()
-  val navidromeServer by navidromeRepo.serverUrlFlow.collectAsState()
-  val navidromeUser by navidromeRepo.usernameFlow.collectAsState()
-
-  val jellyfinConnected by jellyfinRepo.isLoggedInFlow.collectAsState()
-  val jellyfinServer by jellyfinRepo.serverUrlFlow.collectAsState()
-  val jellyfinUser by jellyfinRepo.usernameFlow.collectAsState()
-
-  var showToken by remember { mutableStateOf(false) }
-  var showTokenEditor by remember { mutableStateOf(false) }
   var showLogoutDialog by remember { mutableStateOf(false) }
-  var showListenBrainzTokenEditor by remember { mutableStateOf(false) }
 
   Scaffold(
     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -150,14 +113,9 @@ fun AccountSettingsScreen(
                 icon = painterResource(R.drawable.person),
                 title = { Text("@${hoverProfile.username}") },
                 description = {
-                  val details =
-                    buildList {
-                      if (hoverProfile.email.isNotBlank()) add(hoverProfile.email)
-                      if (hoverProfile.phoneNumber.isNotBlank()) {
-                        add("${hoverProfile.phoneNumber} • OTP Verified")
-                      }
-                    }.joinToString(" • ")
-                  Text(details.ifBlank { "Verified Hover Account" })
+                  Text(
+                    hoverProfile.email.takeIf { it.isNotBlank() } ?: "Verified Hover Account",
+                  )
                 },
                 trailingContent = {
                   Surface(
@@ -173,6 +131,12 @@ fun AccountSettingsScreen(
                     )
                   }
                 },
+              ),
+              Material3SettingsItem(
+                icon = painterResource(R.drawable.person),
+                title = { Text("Manage Profile") },
+                description = { Text("Edit username, photo, and personal preferences") },
+                onClick = { navController.navigate("profile") },
               ),
               Material3SettingsItem(
                 icon = painterResource(R.drawable.logout),
@@ -195,91 +159,42 @@ fun AccountSettingsScreen(
         Spacer(modifier = Modifier.height(16.dp))
       }
 
-      val savedAccounts =
-        try {
-          Json.decodeFromString<List<AccountData>>(savedAccountsJson)
-        } catch (e: Exception) {
-          emptyList()
-        }
-
-      LaunchedEffect(isLoggedIn, innerTubeCookie, accountImageUrl, accountName) {
-        val nameToUse = if (accountNamePref.isNotBlank()) accountNamePref else accountName
-        if (isLoggedIn && nameToUse.isNotBlank() && nameToUse != "Guest") {
-          val mutableAccounts = savedAccounts.toMutableList()
-          val index = mutableAccounts.indexOfFirst { it.cookie == innerTubeCookie }
-          if (index == -1) {
-            mutableAccounts.add(
-              AccountData(
-                name = nameToUse,
-                email = accountEmail,
-                channelHandle = accountChannelHandle,
-                cookie = innerTubeCookie,
-                visitorData = visitorData,
-                dataSyncId = dataSyncId,
-                avatarUrl = accountImageUrl ?: "",
-              ),
-            )
-            onSavedAccountsJsonChange(Json.encodeToString(mutableAccounts))
-          } else if (
-            mutableAccounts[index].name.isBlank() || mutableAccounts[index].avatarUrl.isBlank()
-          ) {
-            mutableAccounts[index] =
-              mutableAccounts[index].copy(
-                name = nameToUse,
-                avatarUrl = accountImageUrl ?: mutableAccounts[index].avatarUrl,
-              )
-            onSavedAccountsJsonChange(Json.encodeToString(mutableAccounts))
-          }
-        }
-      }
-
-      if (savedAccounts.isNotEmpty()) {
-        Material3SettingsGroup(
-          scrollState = scrollState,
-          title = "Switch Accounts",
-          items =
-            savedAccounts.map { account ->
-              Material3SettingsItem(
-                icon =
-                  if (account.avatarUrl.isNotBlank()) null else painterResource(R.drawable.login),
-                title = {
-                  Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (account.avatarUrl.isNotBlank()) {
-                      AsyncImage(
-                        model = account.avatarUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(40.dp).clip(CircleShape),
-                      )
-                      Spacer(modifier = Modifier.width(12.dp))
-                    }
-                    Column {
-                      Text(
-                        text = account.name,
-                        color =
-                          if (account.cookie == innerTubeCookie) MaterialTheme.colorScheme.primary
-                          else MaterialTheme.colorScheme.onSurface,
-                        style =
-                          MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-                      )
-                      if (account.email.isNotBlank()) {
-                        Text(text = account.email, style = MaterialTheme.typography.bodySmall)
-                      }
-                    }
+      Material3SettingsGroup(
+        scrollState = scrollState,
+        title = "YouTube Music",
+        items =
+          listOf(
+            Material3SettingsItem(
+              icon =
+                if (isLoggedIn && !accountImageUrl.isNullOrBlank()) null
+                else painterResource(R.drawable.login),
+              title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  if (isLoggedIn && !accountImageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                      model = accountImageUrl,
+                      contentDescription = null,
+                      contentScale = ContentScale.Crop,
+                      modifier = Modifier.size(40.dp).clip(CircleShape),
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
                   }
-                },
-                trailingContent = {
-                  if (account.cookie != innerTubeCookie) {
-                    IconButton(
-                      onClick = {
-                        val mutableAccounts = savedAccounts.toMutableList()
-                        mutableAccounts.remove(account)
-                        onSavedAccountsJsonChange(Json.encodeToString(mutableAccounts))
-                      },
-                    ) {
-                      Icon(painterResource(R.drawable.close), contentDescription = "Remove Account")
-                    }
-                  } else {
+                  Text(
+                    text =
+                      if (isLoggedIn) accountName.ifBlank { "YouTube Music Connected" }
+                      else "Connect YouTube Music",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                  )
+                }
+              },
+              description =
+                if (!isLoggedIn) {
+                  { Text("Sign in to access your YouTube Music library & playlists") }
+                } else null,
+              trailingContent =
+                if (isLoggedIn) {
+                  {
                     OutlinedButton(
                       onClick = { showLogoutDialog = true },
                       colors =
@@ -291,248 +206,8 @@ fun AccountSettingsScreen(
                       Text(stringResource(R.string.action_logout))
                     }
                   }
-                },
-                onClick = {
-                  if (account.cookie != innerTubeCookie) {
-                    accountSettingsViewModel.saveTokenAndRestart(
-                      context = context,
-                      cookie = account.cookie,
-                      visitorData = account.visitorData,
-                      dataSyncId = account.dataSyncId,
-                      accountName = account.name,
-                      accountEmail = account.email,
-                      accountChannelHandle = account.channelHandle,
-                    )
-                  }
-                },
-              )
-            } +
-              listOf(
-                Material3SettingsItem(
-                  icon = painterResource(R.drawable.add),
-                  title = { Text("Add another account") },
-                  onClick = { navController.navigate("login") },
-                ),
-              ),
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-      } else {
-        Material3SettingsGroup(
-          scrollState = scrollState,
-          title = "Accounts",
-          items =
-            listOf(
-              Material3SettingsItem(
-                icon =
-                  if (isLoggedIn && !accountImageUrl.isNullOrBlank()) null
-                  else painterResource(R.drawable.login),
-                title = {
-                  Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (isLoggedIn && !accountImageUrl.isNullOrBlank()) {
-                      AsyncImage(
-                        model = accountImageUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(40.dp).clip(CircleShape),
-                      )
-                      Spacer(modifier = Modifier.width(12.dp))
-                    }
-                    Text(
-                      text = if (isLoggedIn) accountName else "Log In",
-                      color = MaterialTheme.colorScheme.primary,
-                      style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-                    )
-                  }
-                },
-                trailingContent =
-                  if (isLoggedIn)
-                    ({
-                      OutlinedButton(
-                        onClick = { showLogoutDialog = true },
-                        colors =
-                          ButtonDefaults.outlinedButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                          ),
-                      ) {
-                        Text(stringResource(R.string.action_logout))
-                      }
-                    })
-                  else null,
-                onClick = { if (!isLoggedIn) navController.navigate("login") },
-              ),
-            ) +
-              if (isLoggedIn) {
-                listOf(
-                  Material3SettingsItem(
-                    icon = painterResource(R.drawable.add),
-                    title = { Text("Add another account") },
-                    onClick = { navController.navigate("login") },
-                  ),
-                )
-              } else emptyList(),
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-      }
-
-      Material3SettingsGroup(
-        scrollState = scrollState,
-        title = stringResource(R.string.advanced_login),
-        items =
-          listOf(
-            Material3SettingsItem(
-              isHighlighted =
-                (highlightKey == stringResource(R.string.advanced_login) ||
-                  highlightKey == stringResource(R.string.token_shown) ||
-                  highlightKey == stringResource(R.string.token_hidden)),
-              icon = painterResource(R.drawable.token),
-              title = {
-                Text(
-                  when {
-                    !isLoggedIn -> stringResource(R.string.advanced_login)
-                    showToken -> stringResource(R.string.token_shown)
-                    else -> stringResource(R.string.token_hidden)
-                  },
-                )
-              },
-              onClick = {
-                if (!isLoggedIn) showTokenEditor = true
-                else if (!showToken) showToken = true else showTokenEditor = true
-              },
-            ),
-          ),
-      )
-
-      Spacer(modifier = Modifier.height(16.dp))
-
-      if (isLoggedIn) {
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Material3SettingsGroup(
-          scrollState = scrollState,
-          title = stringResource(R.string.settings_section_player_content),
-          items =
-            listOf(
-              Material3SettingsItem(
-                isHighlighted = (highlightKey == stringResource(R.string.more_content)),
-                icon = painterResource(R.drawable.add_circle),
-                title = { Text(stringResource(R.string.more_content)) },
-                description = { Text(stringResource(R.string.more_content_desc)) },
-                trailingContent = {
-                  Switch(
-                    checked = useLoginForBrowse,
-                    onCheckedChange = {
-                      YouTube.useLoginForBrowse = it
-                      onUseLoginForBrowseChange(it)
-                    },
-                    thumbContent = {
-                      Icon(
-                        painter =
-                          painterResource(
-                            id = if (useLoginForBrowse) R.drawable.check else R.drawable.close,
-                          ),
-                        contentDescription = null,
-                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                      )
-                    },
-                  )
-                },
-                onClick = {
-                  val newValue = !useLoginForBrowse
-                  YouTube.useLoginForBrowse = newValue
-                  onUseLoginForBrowseChange(newValue)
-                },
-              ),
-              Material3SettingsItem(
-                isHighlighted = (highlightKey == stringResource(R.string.yt_sync)),
-                icon = painterResource(R.drawable.cached),
-                title = { Text(stringResource(R.string.yt_sync)) },
-                description = { Text(stringResource(R.string.yt_sync_desc)) },
-                trailingContent = {
-                  Switch(
-                    checked = ytmSync,
-                    onCheckedChange = onYtmSyncChange,
-                    thumbContent = {
-                      Icon(
-                        painter =
-                          painterResource(id = if (ytmSync) R.drawable.check else R.drawable.close),
-                        contentDescription = null,
-                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                      )
-                    },
-                  )
-                },
-                onClick = { onYtmSyncChange(!ytmSync) },
-              ),
-            ),
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-      }
-
-      Material3SettingsGroup(
-        scrollState = scrollState,
-        title = "Personal Cloud",
-        items =
-          listOf(
-            Material3SettingsItem(
-              icon = painterResource(R.drawable.ic_navidrome_md3),
-              title = { Text("Subsonic / Navidrome") },
-              description = {
-                Text(
-                  if (navidromeConnected)
-                    "Connected: ${navidromeServer ?: ""} (${navidromeUser ?: ""})"
-                  else "Stream lossless audio from your Subsonic/Navidrome server",
-                )
-              },
-              trailingContent =
-                if (navidromeConnected) {
-                  {
-                    Icon(
-                      painter = painterResource(R.drawable.check),
-                      contentDescription = "Connected",
-                      tint = MaterialTheme.colorScheme.primary,
-                      modifier = Modifier.size(20.dp),
-                    )
-                  }
                 } else null,
-              onClick = {
-                if (navidromeConnected) {
-                  navController.navigate("settings/navidrome_dashboard")
-                } else {
-                  navController.navigate("settings/navidrome_login")
-                }
-              },
-            ),
-            Material3SettingsItem(
-              icon = painterResource(R.drawable.ic_jellyfin),
-              title = { Text("Jellyfin") },
-              description = {
-                Text(
-                  if (jellyfinConnected)
-                    "Connected: ${jellyfinServer ?: ""} (${jellyfinUser ?: ""})"
-                  else "Direct bit-exact lossless streaming from Jellyfin media server",
-                )
-              },
-              trailingContent =
-                if (jellyfinConnected) {
-                  {
-                    Icon(
-                      painter = painterResource(R.drawable.check),
-                      contentDescription = "Connected",
-                      tint = MaterialTheme.colorScheme.primary,
-                      modifier = Modifier.size(20.dp),
-                    )
-                  }
-                } else null,
-              onClick = {
-                if (jellyfinConnected) {
-                  navController.navigate("settings/jellyfin_dashboard")
-                } else {
-                  navController.navigate("settings/jellyfin_login")
-                }
-              },
+              onClick = { if (!isLoggedIn) navController.navigate("login") },
             ),
           ),
       )
@@ -551,7 +226,7 @@ fun AccountSettingsScreen(
                   highlightKey == stringResource(R.string.integrations)),
               icon = painterResource(R.drawable.ic_spotify),
               title = { Text("Spotify") },
-              description = { Text("Connect Spotify for recommendations") },
+              description = { Text("Connect Spotify for recommendations and import") },
               onClick = { navController.navigate("settings/spotify_import") },
             ),
             Material3SettingsItem(
@@ -562,70 +237,22 @@ fun AccountSettingsScreen(
               onClick = { navController.navigate("settings/discord") },
             ),
             Material3SettingsItem(
-              isHighlighted = (highlightKey == stringResource(R.string.lastfm_integration)),
-              icon = painterResource(R.drawable.ic_lastfm),
-              title = { Text(stringResource(R.string.lastfm_integration)) },
-              description = { Text(stringResource(R.string.lastfm_integration_desc)) },
-              onClick = { navController.navigate("settings/lastfm") },
+              isHighlighted = (highlightKey == stringResource(R.string.listen_together)),
+              icon = painterResource(R.drawable.group_outlined),
+              title = { Text(stringResource(R.string.listen_together)) },
+              description = { Text("Real-time multi-listener rooms with instant playback sync") },
+              onClick = { navController.navigate("listen_together") },
+            ),
+            Material3SettingsItem(
+              icon = painterResource(R.drawable.devices),
+              title = { Text("Hover Connect") },
+              description = { Text("Handoff & control playback across your local devices") },
+              onClick = { navController.navigate("settings/echo_connect") },
             ),
           ),
       )
     }
 
-    if (showTokenEditor) {
-      val text =
-        """
-                ***INNERTUBE COOKIE*** =$innerTubeCookie
-                ***VISITOR DATA*** =$visitorData
-                ***DATASYNC ID*** =$dataSyncId
-                ***ACCOUNT NAME*** =$accountNamePref
-                ***ACCOUNT EMAIL*** =$accountEmail
-                ***ACCOUNT CHANNEL HANDLE*** =$accountChannelHandle
-            """
-          .trimIndent()
-
-      TextFieldDialog(
-        initialTextFieldValue = TextFieldValue(text),
-        onDone = { data ->
-          var cookie = ""
-          var visitorDataValue = ""
-          var dataSyncIdValue = ""
-          var accountNameValue = ""
-          var accountEmailValue = ""
-          var accountChannelHandleValue = ""
-
-          data.split("\n").forEach {
-            when {
-              it.startsWith("***INNERTUBE COOKIE*** =") -> cookie = it.substringAfter("=")
-              it.startsWith("***VISITOR DATA*** =") -> visitorDataValue = it.substringAfter("=")
-              it.startsWith("***DATASYNC ID*** =") -> dataSyncIdValue = it.substringAfter("=")
-              it.startsWith("***ACCOUNT NAME*** =") -> accountNameValue = it.substringAfter("=")
-              it.startsWith("***ACCOUNT EMAIL*** =") -> accountEmailValue = it.substringAfter("=")
-              it.startsWith("***ACCOUNT CHANNEL HANDLE*** =") ->
-                accountChannelHandleValue = it.substringAfter("=")
-            }
-          }
-          accountSettingsViewModel.saveTokenAndRestart(
-            context = context,
-            cookie = cookie,
-            visitorData = visitorDataValue,
-            dataSyncId = dataSyncIdValue,
-            accountName = accountNameValue,
-            accountEmail = accountEmailValue,
-            accountChannelHandle = accountChannelHandleValue,
-          )
-        },
-        onDismiss = { showTokenEditor = false },
-        singleLine = false,
-        maxLines = 8,
-        isInputValid = { fullText ->
-          val cookieLine = fullText.lines().find { it.startsWith("***INNERTUBE COOKIE*** =") }
-          val cookieValue = cookieLine?.substringAfter("***INNERTUBE COOKIE*** =")?.trim() ?: ""
-          cookieValue.isNotEmpty() && "SAPISID" in parseCookieString(cookieValue)
-        },
-        extraContent = { InfoLabel(text = stringResource(R.string.token_adv_login_description)) },
-      )
-    }
     if (showLogoutDialog) {
       DefaultDialog(
         onDismiss = { showLogoutDialog = false },
@@ -675,23 +302,6 @@ fun AccountSettingsScreen(
           modifier = Modifier.padding(bottom = 8.dp),
         )
       }
-    }
-
-    if (showListenBrainzTokenEditor) {
-      TextFieldDialog(
-        initialTextFieldValue = TextFieldValue(listenBrainzToken),
-        onDone = { data ->
-          onListenBrainzTokenChange(data)
-          showListenBrainzTokenEditor = false
-        },
-        onDismiss = { showListenBrainzTokenEditor = false },
-        singleLine = true,
-        maxLines = 1,
-        isInputValid = { it.isNotEmpty() },
-        extraContent = {
-          InfoLabel(text = stringResource(R.string.listenbrainz_scrobbling_description))
-        },
-      )
     }
 
     Spacer(Modifier.height(100.dp))

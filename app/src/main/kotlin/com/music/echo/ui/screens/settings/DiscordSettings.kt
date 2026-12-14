@@ -564,6 +564,15 @@ fun DiscordSettings(
               onValueSelected = onActivityTypeChange,
             )
           }
+
+          item {
+            PreferenceEntry(
+              title = { Text("Customize RPC Buttons") },
+              description = "Configure labels and links for Preview & Discord buttons",
+              icon = { Icon(painterResource(R.drawable.link), null) },
+              onClick = { navController.navigate("settings/discord/experimental") },
+            )
+          }
         }
       }
 
@@ -1311,7 +1320,10 @@ fun RichPresence(
         song?.album?.playlistId?.let { "https://music.youtube.com/playlist?list=$it" }
       }
       "custom" -> {
-        custom.takeIf { it.isNotBlank() }
+        custom.trim().takeIf { it.isNotBlank() }?.let { url ->
+          if (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)) url
+          else "https://$url"
+        }
       }
       else -> {
         null
@@ -1377,7 +1389,7 @@ fun RichPresence(
                 when (largeImageType.lowercase()) {
                   "thumbnail" -> song?.song?.thumbnailUrl
                   "artist" -> song?.artists?.firstOrNull()?.thumbnailUrl
-                  "appicon" -> "https://avatars.githubusercontent.com/u/258176326?s=200&v=4"
+                  "appicon" -> "https://github.com/utkarshrishii.png"
                   "custom" -> largeImageCustomUrl.ifBlank { song?.song?.thumbnailUrl }
                   else -> song?.song?.thumbnailUrl
                 }
@@ -1406,7 +1418,7 @@ fun RichPresence(
                 when (smallImageType.lowercase()) {
                   "thumbnail" -> songThumb
                   "artist" -> artistThumb
-                  "appicon" -> "https://avatars.githubusercontent.com/u/258176326?s=200&v=4"
+                  "appicon" -> "https://github.com/utkarshrishii.png"
                   "custom" -> smallImageCustomUrl.takeIf { it.isNotBlank() } ?: songThumb
                   "dontshow",
                   "none" -> null
@@ -1507,6 +1519,11 @@ fun RichPresence(
               },
               modifier = Modifier.fillMaxWidth(),
               shape = androidx.compose.foundation.shape.CircleShape,
+              colors =
+                ButtonDefaults.buttonColors(
+                  containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                  contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
             ) {
               Text(button2Label)
             }

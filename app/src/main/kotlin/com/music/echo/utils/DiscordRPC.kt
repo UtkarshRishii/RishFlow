@@ -39,9 +39,8 @@ class DiscordRPC(
   private val accessToken: String,
 ) {
   companion object {
-    private const val PAUSE_IMAGE_URL =
-      "https://avatars.githubusercontent.com/u/258176326?s=200&v=4"
-    private const val APP_ICON_URL = "https://avatars.githubusercontent.com/u/258176326?s=200&v=4"
+    private const val PAUSE_IMAGE_URL = "https://github.com/utkarshrishii.png"
+    private const val APP_ICON_URL = "https://github.com/utkarshrishii.png"
     private const val TAG = "DiscordRPC"
   }
 

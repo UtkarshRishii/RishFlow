@@ -6,6 +6,7 @@ package echo.music.iad1tya.ui.component
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -14,12 +15,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import echo.music.iad1tya.ui.component.floatingtabbar.FloatingTabBar
 import echo.music.iad1tya.ui.component.floatingtabbar.FloatingTabBarDefaults
 import echo.music.iad1tya.ui.component.floatingtabbar.FloatingTabBarScrollConnection
@@ -85,14 +88,27 @@ fun AppFloatingNavBar(
       else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+  val pillShape = RoundedCornerShape(percent = 50)
   val tabBarContentModifier =
     if (useGlass) {
       Modifier.liquidGlass(
-        config = glassConfig,
-        shape = RoundedCornerShape(percent = 50),
-      )
+          config = glassConfig,
+          shape = pillShape,
+        )
+        .border(
+          width = 0.85.dp,
+          brush =
+            Brush.verticalGradient(
+              colors =
+                listOf(
+                  Color.White.copy(alpha = 0.28f),
+                  Color.White.copy(alpha = 0.08f),
+                ),
+            ),
+          shape = pillShape,
+        )
     } else {
-      Modifier
+      Modifier.hoverFrostedGlass(shape = pillShape, elevated = true)
     }
 
   val selectedTabKey =

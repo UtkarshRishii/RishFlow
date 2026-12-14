@@ -70,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -80,21 +81,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import coil3.compose.AsyncImage
 import echo.music.iad1tya.LocalListenTogetherManager
 import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.AppBarHeight
+import echo.music.iad1tya.constants.ListenTogetherAutoApprovalKey
 import echo.music.iad1tya.constants.ListenTogetherInTopBarKey
 import echo.music.iad1tya.constants.ListenTogetherUsernameKey
 import echo.music.iad1tya.listentogether.ConnectionState
 import echo.music.iad1tya.listentogether.JoinRequestPayload
 import echo.music.iad1tya.listentogether.ListenTogetherEvent
 import echo.music.iad1tya.listentogether.SuggestionReceivedPayload
+import echo.music.iad1tya.listentogether.TrackInfo
 import echo.music.iad1tya.listentogether.UserInfo
 import echo.music.iad1tya.ui.component.DefaultDialog
 import echo.music.iad1tya.ui.component.IconButton
 import echo.music.iad1tya.ui.component.Material3SettingsGroup
 import echo.music.iad1tya.ui.component.Material3SettingsItem
+import echo.music.iad1tya.ui.component.hoverFrostedGlass
 import echo.music.iad1tya.ui.utils.backToMain
 import echo.music.iad1tya.utils.rememberPreference
 import kotlinx.coroutines.launch
@@ -251,6 +256,7 @@ fun ListenTogetherScreen(navController: NavController, showTopBar: Boolean = fal
     if (isInRoom) {
 
       roomState?.let { room ->
+        val connectedUsers = room.users.filter { it.isConnected }
         item {
           RoomStatusCard(
             roomCode = room.roomCode,
@@ -259,12 +265,30 @@ fun ListenTogetherScreen(navController: NavController, showTopBar: Boolean = fal
             onAllowParticipantControlChange = { enabled ->
               listenTogetherManager.updateRoomSettings(enabled)
             },
+            listenerCount = connectedUsers.size,
             context = context,
             navController = navController,
           )
         }
 
-        val connectedUsers = room.users.filter { it.isConnected }
+        item {
+          CurrentTrackSyncCard(
+            currentTrack = room.currentTrack,
+            isPlaying = room.isPlaying,
+            isHost = isHost,
+            listenerCount = connectedUsers.size,
+            onResync = {
+              listenTogetherManager.requestSync()
+              Toast.makeText(context, "Syncing with host playback...", Toast.LENGTH_SHORT).show()
+            },
+            onSendReaction = { emoji ->
+              listenTogetherManager.sendChatMessage(emoji)
+              Toast.makeText(context, "Sent $emoji to room", Toast.LENGTH_SHORT).show()
+            },
+            onOpenChat = { navController.navigate("listen_together/chat") },
+          )
+        }
+
         val currentUserIdValue = userId ?: ""
         item {
           ConnectedUsersSection(
@@ -652,26 +676,42 @@ private fun RoomStatusCard(
   isHost: Boolean,
   allowParticipantControl: Boolean,
   onAllowParticipantControlChange: (Boolean) -> Unit,
+  listenerCount: Int,
   context: Context,
   navController: NavController,
 ) {
-  Card(
-    modifier = Modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(24.dp),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+  var autoApproveFriends by
+    rememberPreference(ListenTogetherAutoApprovalKey, defaultValue = true)
+
+  Box(
+    modifier =
+      Modifier.fillMaxWidth()
+        .hoverFrostedGlass(shape = RoundedCornerShape(24.dp)),
   ) {
     Column(
-      modifier = Modifier.fillMaxWidth().padding(24.dp),
+      modifier = Modifier.fillMaxWidth().padding(22.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+      Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+      ) {
+        Text(
+          text = "LIVE ROOM • $listenerCount ${if (listenerCount == 1) "LISTENER" else "LISTENERS"}",
+          style = MaterialTheme.typography.labelSmall,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+        )
+      }
+      Spacer(modifier = Modifier.height(10.dp))
       Text(
         text = stringResource(R.string.room_code),
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
       )
-      Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(6.dp))
       Text(
         text = roomCode,
         style = MaterialTheme.typography.displaySmall,
@@ -694,8 +734,7 @@ private fun RoomStatusCard(
 
       if (isHost) {
         Spacer(modifier = Modifier.height(16.dp))
-        val inviteLink =
-          remember(roomCode) { "https://metroserverx.meowery.eu/listen?code=$roomCode" }
+        val inviteLink = remember(roomCode) { "hovermusic://listen?code=$roomCode" }
         Row(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -706,7 +745,7 @@ private fun RoomStatusCard(
               val clipboard =
                 context.getSystemService(Context.CLIPBOARD_SERVICE)
                   as android.content.ClipboardManager
-              val clip = android.content.ClipData.newPlainText("Listen Together Link", inviteLink)
+              val clip = android.content.ClipData.newPlainText("Hover Listen Link", inviteLink)
               clipboard.setPrimaryClip(clip)
               Toast.makeText(context, R.string.copied_to_clipboard, Toast.LENGTH_SHORT).show()
             },
@@ -740,6 +779,162 @@ private fun RoomStatusCard(
             Spacer(modifier = Modifier.width(8.dp))
             Text(stringResource(R.string.copy_code))
           }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        ) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = "Instant Group Join",
+              style = MaterialTheme.typography.titleSmall,
+              fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+              text = "Auto-approve 2+ friends joining this room",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          Switch(
+            checked = autoApproveFriends,
+            onCheckedChange = { autoApproveFriends = it },
+          )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        ) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = stringResource(R.string.allow_participant_control),
+              style = MaterialTheme.typography.titleSmall,
+              fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+              text = "Let joined listeners queue or control playback",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          Switch(
+            checked = allowParticipantControl,
+            onCheckedChange = onAllowParticipantControlChange,
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun CurrentTrackSyncCard(
+  currentTrack: TrackInfo?,
+  isPlaying: Boolean,
+  isHost: Boolean,
+  listenerCount: Int,
+  onResync: () -> Unit,
+  onSendReaction: (String) -> Unit,
+  onOpenChat: () -> Unit,
+) {
+  Box(
+    modifier =
+      Modifier.fillMaxWidth()
+        .hoverFrostedGlass(shape = RoundedCornerShape(24.dp)),
+  ) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(18.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        if (!currentTrack?.thumbnail.isNullOrBlank()) {
+          AsyncImage(
+            model = currentTrack?.thumbnail,
+            contentDescription = currentTrack?.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(54.dp).clip(RoundedCornerShape(14.dp)),
+          )
+        } else {
+          Surface(
+            modifier = Modifier.size(54.dp),
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+          ) {
+            Box(contentAlignment = Alignment.Center) {
+              Icon(
+                painter = painterResource(R.drawable.music_note),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(26.dp),
+              )
+            }
+          }
+        }
+
+        Column(modifier = Modifier.weight(1f)) {
+          Text(
+            text = currentTrack?.title ?: "Waiting for host to play a song",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+          Text(
+            text =
+              if (currentTrack != null) {
+                "${currentTrack.artist} • ${if (isPlaying) "Playing together" else "Paused"}"
+              } else {
+                "Play any track and all $listenerCount listeners sync automatically"
+              },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        listOf("🔥", "❤️", "🎧", "✨").forEach { emoji ->
+          Surface(
+            onClick = { onSendReaction(emoji) },
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+          ) {
+            Text(
+              text = emoji,
+              fontSize = 16.sp,
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+          }
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        if (!isHost) {
+          FilledTonalButton(
+            onClick = onResync,
+            shape = CircleShape,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+          ) {
+            Text("Resync", style = MaterialTheme.typography.labelMedium)
+          }
+        }
+        FilledTonalButton(
+          onClick = onOpenChat,
+          shape = CircleShape,
+          contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+          Text("Chat", style = MaterialTheme.typography.labelMedium)
         }
       }
     }

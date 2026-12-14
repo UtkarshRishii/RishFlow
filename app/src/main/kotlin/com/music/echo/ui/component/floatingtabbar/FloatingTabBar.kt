@@ -36,10 +36,16 @@ import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -203,7 +209,25 @@ fun FloatingTabBar(
   SharedTransitionLayout(modifier = modifier) {
     AnimatedContent(
       targetState = scrollConnection.isInline,
-      transitionSpec = { fadeIn() togetherWith fadeOut() },
+      transitionSpec = {
+        val enter =
+          slideInVertically(
+            animationSpec = spring(stiffness = 380f, dampingRatio = 0.82f),
+            initialOffsetY = { it / 3 },
+          ) + fadeIn(animationSpec = tween(220)) + scaleIn(
+            initialScale = 0.93f,
+            animationSpec = spring(stiffness = 400f, dampingRatio = 0.85f),
+          )
+        val exit =
+          slideOutVertically(
+            animationSpec = tween(180),
+            targetOffsetY = { it / 4 },
+          ) + fadeOut(animationSpec = tween(160)) + scaleOut(
+            targetScale = 0.94f,
+            animationSpec = tween(180),
+          )
+        enter togetherWith exit
+      },
       contentAlignment = Alignment.BottomCenter,
     ) { isInline ->
       if (isInline) {
@@ -733,7 +757,7 @@ private fun SharedTransitionScope.ExpandedTabs(
     animateDpAsState(
       targetValue = targetOffset,
       label = "offset",
-      animationSpec = spring(stiffness = 500f, dampingRatio = 0.9f),
+      animationSpec = spring(stiffness = 360f, dampingRatio = 0.78f),
     )
 
   Box(
@@ -759,7 +783,20 @@ private fun SharedTransitionScope.ExpandedTabs(
           .width(animatedWidth)
           .height(52.dp)
           .clip(shapes.tabShape)
-          .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f)),
+          .background(
+            androidx.compose.ui.graphics.Brush.verticalGradient(
+              colors =
+                listOf(
+                  androidx.compose.ui.graphics.Color.White.copy(alpha = 0.30f),
+                  androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f),
+                ),
+            ),
+          )
+          .border(
+            width = 0.75.dp,
+            color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.28f),
+            shape = shapes.tabShape,
+          ),
       )
     }
 

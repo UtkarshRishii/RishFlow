@@ -488,7 +488,7 @@ fun PlayerMenu(
                     type = "text/plain"
                     putExtra(
                       android.content.Intent.EXTRA_TEXT,
-                      "https://share.echomusic.fun/watch?v=${mediaMetadata.id}",
+                      "https://music.youtube.com/watch?v=${mediaMetadata.id}",
                     )
                   }
                 context.startActivity(android.content.Intent.createChooser(intent, null))
@@ -1648,7 +1648,7 @@ fun ListenTogetherDialog(visible: Boolean, mediaMetadata: MediaMetadata?, onDism
                 Spacer(modifier = Modifier.height(12.dp))
                 val inviteLink =
                   remember(room.roomCode) {
-                    "https://metroserverx.meowery.eu/listen?code=${room.roomCode}"
+                    "hovermusic://listen?code=${room.roomCode}"
                   }
                 Row(
                   verticalAlignment = Alignment.CenterVertically,

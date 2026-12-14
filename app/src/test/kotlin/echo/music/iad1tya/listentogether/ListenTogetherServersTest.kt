@@ -44,18 +44,18 @@ class ListenTogetherServersTest {
   fun parseServerUsesDefaultsWhenFieldsAreMissingNullOrBlank() {
     val missingFields = ListenTogetherServers.parseServer("{}")
     assertNotNull(missingFields)
-    assertEquals("Hugging Face Sync", missingFields?.name)
+    assertEquals("Hover Sync Cloud", missingFields?.name)
     assertEquals("wss://devilmi-vivi-music-listen-together.hf.space", missingFields?.url)
-    assertEquals("Global - VIVIDH", missingFields?.location)
+    assertEquals("Global", missingFields?.location)
 
     val nullAndBlankFields =
       ListenTogetherServers.parseServer(
         """{"name": null, "serverUrl": "   ", "region": ""}""",
       )
     assertNotNull(nullAndBlankFields)
-    assertEquals("Hugging Face Sync", nullAndBlankFields?.name)
+    assertEquals("Hover Sync Cloud", nullAndBlankFields?.name)
     assertEquals("wss://devilmi-vivi-music-listen-together.hf.space", nullAndBlankFields?.url)
-    assertEquals("Global - VIVIDH", nullAndBlankFields?.location)
+    assertEquals("Global", nullAndBlankFields?.location)
   }
 
   @Test

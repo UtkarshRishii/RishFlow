@@ -22,9 +22,6 @@ import androidx.navigation.navArgument
 import com.music.innertube.pages.PodcastPage
 import echo.music.iad1tya.constants.DarkModeKey
 import echo.music.iad1tya.constants.PureBlackKey
-import echo.music.iad1tya.echomusic.changelog.ChangelogScreen
-import echo.music.iad1tya.echomusic.commitscreen.CommitScreen
-import echo.music.iad1tya.echomusic.updater.UpdateScreen
 import echo.music.iad1tya.ui.screens.ambient.AmbientModeScreen
 import echo.music.iad1tya.ui.screens.artist.ArtistAlbumsScreen
 import echo.music.iad1tya.ui.screens.artist.ArtistItemsScreen
@@ -65,7 +62,6 @@ import echo.music.iad1tya.ui.screens.settings.PrivacySettings
 import echo.music.iad1tya.ui.screens.settings.SettingsScreen
 import echo.music.iad1tya.ui.screens.settings.StorageSettings
 import echo.music.iad1tya.ui.screens.settings.ThemeScreen
-import echo.music.iad1tya.ui.screens.settings.UpdateSettings
 import echo.music.iad1tya.ui.screens.settings.UptimeScreen
 import echo.music.iad1tya.ui.screens.settings.integrations.ListenTogetherSettings
 import echo.music.iad1tya.utils.rememberEnumPreference
@@ -333,23 +329,6 @@ fun NavGraphBuilder.navigationBuilder(
   composable("disliked_songs") { DislikedSongsScreen(navController) }
 
   composable(
-    route = "settings/update?highlightKey={highlightKey}",
-    arguments =
-      listOf(
-        navArgument("highlightKey") {
-          type = NavType.StringType
-          nullable = true
-        },
-      ),
-  ) { backStackEntry ->
-    UpdateSettings(
-      navController,
-      scrollBehavior,
-      highlightKey = backStackEntry.arguments?.getString("highlightKey"),
-    )
-  }
-
-  composable(
     route = "settings/echo_connect",
   ) {
     EchoConnectSettingsScreen(navController, scrollBehavior)
@@ -588,10 +567,6 @@ fun NavGraphBuilder.navigationBuilder(
     echo.music.iad1tya.ui.screens.settings.DiscordSettings(navController, scrollBehavior)
   }
 
-  composable("settings/lastfm") {
-    echo.music.iad1tya.ui.screens.settings.LastFMSettingsScreen(navController)
-  }
-
   composable("settings/discord/experimental") {
     echo.music.iad1tya.ui.screens.settings.DiscordExperimental(navController)
   }
@@ -638,8 +613,6 @@ fun NavGraphBuilder.navigationBuilder(
     )
   }
 
-  composable("update") { UpdateScreen(navController) }
-
   composable("login") { LoginScreen(navController) }
 
   dialog("equalizer") { EqScreen(navController = navController) }
@@ -647,59 +620,5 @@ fun NavGraphBuilder.navigationBuilder(
   composable("recognition") { RecognitionScreen(navController) }
 
   composable("recognition_history") { RecognitionHistoryScreen(navController) }
-  composable("settings/changelog") { ChangelogScreen(navController, scrollBehavior) }
-  composable("settings/commits") { CommitScreen(navController, scrollBehavior) }
   composable("generate") { GenerateScreen(navController) }
-
-  composable("settings/navidrome_login") {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val entryPoint =
-      dagger.hilt.android.EntryPointAccessors.fromApplication(
-        context.applicationContext,
-        com.music.echo.cloud.CloudEntryPoint::class.java,
-      )
-    com.music.echo.ui.screens.settings.cloud.NavidromeLoginScreen(
-      navController,
-      entryPoint.navidromeRepository(),
-    )
-  }
-
-  composable("settings/navidrome_dashboard") {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val entryPoint =
-      dagger.hilt.android.EntryPointAccessors.fromApplication(
-        context.applicationContext,
-        com.music.echo.cloud.CloudEntryPoint::class.java,
-      )
-    com.music.echo.ui.screens.settings.cloud.NavidromeDashboardScreen(
-      navController,
-      entryPoint.navidromeRepository(),
-    )
-  }
-
-  composable("settings/jellyfin_login") {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val entryPoint =
-      dagger.hilt.android.EntryPointAccessors.fromApplication(
-        context.applicationContext,
-        com.music.echo.cloud.CloudEntryPoint::class.java,
-      )
-    com.music.echo.ui.screens.settings.cloud.JellyfinLoginScreen(
-      navController,
-      entryPoint.jellyfinRepository(),
-    )
-  }
-
-  composable("settings/jellyfin_dashboard") {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val entryPoint =
-      dagger.hilt.android.EntryPointAccessors.fromApplication(
-        context.applicationContext,
-        com.music.echo.cloud.CloudEntryPoint::class.java,
-      )
-    com.music.echo.ui.screens.settings.cloud.JellyfinDashboardScreen(
-      navController,
-      entryPoint.jellyfinRepository(),
-    )
-  }
 }

@@ -71,7 +71,6 @@ import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.AudioQuality
 import echo.music.iad1tya.constants.AudioQualityKey
-import echo.music.iad1tya.echomusic.updater.getUpdateAvailableState
 import echo.music.iad1tya.ui.component.IconButton
 import echo.music.iad1tya.ui.component.Material3SettingsGroup
 import echo.music.iad1tya.ui.component.Material3SettingsItem
@@ -107,13 +106,9 @@ fun SettingsScreen(
   highlightKey: String? = null,
 ) {
   val context = LocalContext.current
-  val isUpdateAvailable =
-    getUpdateAvailableState(context) &&
-      echo.music.iad1tya.echomusic.updater.getAutoUpdateCheckSetting(context)
 
   val hoverUsername by rememberPreference(HoverAuthPreferences.UsernameKey, "")
   val hoverEmail by rememberPreference(HoverAuthPreferences.EmailKey, "")
-  val hoverPhone by rememberPreference(HoverAuthPreferences.PhoneKey, "")
   val hoverPhoto by rememberPreference(HoverAuthPreferences.PhotoUrlKey, "")
   val audioQuality by rememberEnumPreference(AudioQualityKey, defaultValue = AudioQuality.OPUS)
 
@@ -134,7 +129,6 @@ fun SettingsScreen(
   val privacyText = stringResource(R.string.privacy)
   val storageText = stringResource(R.string.storage)
   val backupText = stringResource(R.string.backup_restore)
-  val systemUpdateText = stringResource(R.string.system_update)
   val aboutText = stringResource(R.string.about)
 
   val accountDesc = stringResource(R.string.setting_desc_account)
@@ -146,14 +140,13 @@ fun SettingsScreen(
   val privacyDesc = stringResource(R.string.setting_desc_privacy)
   val storageDesc = stringResource(R.string.setting_desc_storage)
   val backupDesc = stringResource(R.string.setting_desc_backup)
-  val systemUpdateDesc = stringResource(R.string.setting_desc_update)
   val aboutDesc = stringResource(R.string.setting_desc_about)
 
   fun matches(vararg terms: String): Boolean =
     searchLower.isBlank() || terms.any { it.lowercase().contains(searchLower) }
 
   val accountItems = buildList {
-    if (matches(accountText, accountDesc, "google", "phone", "otp", "youtube", "account")) {
+    if (matches(accountText, accountDesc, "google", "email", "otp", "youtube", "account")) {
       add(
         Material3SettingsItem(
           isHighlighted = (highlightKey == accountText),
@@ -382,31 +375,6 @@ fun SettingsScreen(
   }
 
   val systemItems = buildList {
-    if (matches(systemUpdateText, systemUpdateDesc)) {
-      add(
-        Material3SettingsItem(
-          isHighlighted = (highlightKey == systemUpdateText),
-          icon =
-            painterResource(
-              if (isUpdateAvailable) R.drawable.ic_launcher_nobg else R.drawable.update,
-            ),
-          iconBadgeColor = if (isUpdateAvailable) AppleCrimson else IosGray,
-          title = { Text(systemUpdateText) },
-          description =
-            if (isUpdateAvailable) {
-              {
-                Text(
-                  text = stringResource(R.string.update_available),
-                  color = MaterialTheme.colorScheme.error,
-                )
-              }
-            } else {
-              { Text(systemUpdateDesc) }
-            },
-          onClick = { navController.navigate("settings/update") },
-        ),
-      )
-    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && matches("supported links", "app linking")) {
       add(
         Material3SettingsItem(
@@ -587,7 +555,7 @@ fun SettingsScreen(
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
-            if (hoverPhone.isNotBlank()) {
+            if (hoverEmail.isNotBlank()) {
               Icon(
                 imageVector = Icons.Rounded.Verified,
                 contentDescription = "Verified",
@@ -599,10 +567,7 @@ fun SettingsScreen(
           Spacer(modifier = Modifier.height(2.dp))
           Text(
             text =
-              listOfNotNull(
-                hoverEmail.takeIf { it.isNotBlank() },
-                hoverPhone.takeIf { it.isNotBlank() },
-              ).joinToString(" • ").ifBlank { "Account, Cloud Sync & Devices" },
+              hoverEmail.takeIf { it.isNotBlank() } ?: "Account, Sync & Devices",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

@@ -559,7 +559,7 @@ class ListenTogetherClient @Inject constructor(private val context: Context) {
     if (wakeLock == null) {
       val powerManager = context.getSystemService<PowerManager>()
       wakeLock =
-        powerManager?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "echomusic:ListenTogether")
+        powerManager?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "hovermusic:ListenTogether")
     }
     if (wakeLock?.isHeld == false) {
 
@@ -866,7 +866,7 @@ class ListenTogetherClient @Inject constructor(private val context: Context) {
           _pendingJoinRequests.value += payload
           log(LogLevel.INFO, "Join request received", "User: ${payload.username}")
 
-          val autoApprovalEnabled = context.dataStore.get(ListenTogetherAutoApprovalKey, false)
+          val autoApprovalEnabled = context.dataStore.get(ListenTogetherAutoApprovalKey, true)
 
           if (_role.value == RoomRole.HOST) {
             if (autoApprovalEnabled) {
