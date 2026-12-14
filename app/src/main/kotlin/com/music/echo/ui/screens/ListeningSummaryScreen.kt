@@ -23,8 +23,8 @@ import androidx.navigation.NavController
 import com.music.echo.ui.components.ExpressiveBarChart
 import com.music.echo.viewmodels.DayUsageData
 import com.music.echo.viewmodels.ListeningSummaryViewModel
-import echo.music.iad1tya.R
-import echo.music.iad1tya.ui.component.IconButton
+import com.ogrishi.hovermusic.R
+import com.ogrishi.hovermusic.ui.component.IconButton
 import java.time.LocalDate
 import java.time.ZoneOffset
 

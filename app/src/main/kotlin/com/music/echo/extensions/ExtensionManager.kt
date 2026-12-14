@@ -7,7 +7,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.music.innertube.models.Artist
 import com.music.innertube.models.SongItem
 import dagger.hilt.android.qualifiers.ApplicationContext
-import echo.music.iad1tya.utils.dataStore
+import com.ogrishi.hovermusic.utils.dataStore
 import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton

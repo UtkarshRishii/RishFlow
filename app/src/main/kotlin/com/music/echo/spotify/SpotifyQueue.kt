@@ -1,10 +1,10 @@
 package com.music.echo.spotify
 
 import androidx.media3.common.MediaItem
-import echo.music.iad1tya.extensions.toMediaItem
-import echo.music.iad1tya.models.MediaMetadata
-import echo.music.iad1tya.playback.queues.Queue
-import echo.music.iad1tya.spotify.models.SpotifyTrack
+import com.ogrishi.hovermusic.extensions.toMediaItem
+import com.ogrishi.hovermusic.models.MediaMetadata
+import com.ogrishi.hovermusic.playback.queues.Queue
+import com.ogrishi.hovermusic.spotify.models.SpotifyTrack
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.withContext
 

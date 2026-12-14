@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
-import echo.music.iad1tya.R
+import com.ogrishi.hovermusic.R
 
 enum class WrappedCardLayout(val displayName: String) {
   LISTS("Top lists"),
@@ -82,7 +82,7 @@ internal class CardDims(private val density: Float, private val fontScale: Float
   fun s(n: Float): TextUnit = (n * 3f / (density * fontScale)).sp
 }
 
-internal fun WrappedData.imageFor(artist: echo.music.iad1tya.db.entities.Artist): String? =
+internal fun WrappedData.imageFor(artist: com.ogrishi.hovermusic.db.entities.Artist): String? =
   artist.thumbnailUrl?.ifBlank { null }
     ?: top5Songs.firstOrNull { song -> song.artists.any { it.id == artist.id } }?.thumbnailUrl
     ?: topSong?.takeIf { song -> song.artists.any { it.id == artist.id } }?.thumbnailUrl

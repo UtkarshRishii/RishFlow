@@ -9,24 +9,24 @@ import com.music.innertube.models.SongItem
 import com.music.innertube.models.WatchEndpoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import echo.music.iad1tya.constants.ContentCountryKey
-import echo.music.iad1tya.constants.CountryCodeToName
-import echo.music.iad1tya.constants.HideVideoSongsKey
-import echo.music.iad1tya.constants.LastFMUsernameKey
-import echo.music.iad1tya.constants.SpotifyAccountNameKey
-import echo.music.iad1tya.db.MusicDatabase
-import echo.music.iad1tya.db.entities.PlaylistEntity
-import echo.music.iad1tya.db.entities.PlaylistSongMap
-import echo.music.iad1tya.db.entities.Song
-import echo.music.iad1tya.generate.GenresRepository
-import echo.music.iad1tya.generate.TasteProfileProvider
-import echo.music.iad1tya.models.toMediaMetadata
-import echo.music.iad1tya.playback.PlayerConnection
-import echo.music.iad1tya.playback.queues.YouTubeQueue
-import echo.music.iad1tya.utils.AppContextHolder
-import echo.music.iad1tya.utils.PodcastProgress
-import echo.music.iad1tya.utils.PodcastShowStore
-import echo.music.iad1tya.utils.dataStore
+import com.ogrishi.hovermusic.constants.ContentCountryKey
+import com.ogrishi.hovermusic.constants.CountryCodeToName
+import com.ogrishi.hovermusic.constants.HideVideoSongsKey
+import com.ogrishi.hovermusic.constants.LastFMUsernameKey
+import com.ogrishi.hovermusic.constants.SpotifyAccountNameKey
+import com.ogrishi.hovermusic.db.MusicDatabase
+import com.ogrishi.hovermusic.db.entities.PlaylistEntity
+import com.ogrishi.hovermusic.db.entities.PlaylistSongMap
+import com.ogrishi.hovermusic.db.entities.Song
+import com.ogrishi.hovermusic.generate.GenresRepository
+import com.ogrishi.hovermusic.generate.TasteProfileProvider
+import com.ogrishi.hovermusic.models.toMediaMetadata
+import com.ogrishi.hovermusic.playback.PlayerConnection
+import com.ogrishi.hovermusic.playback.queues.YouTubeQueue
+import com.ogrishi.hovermusic.utils.AppContextHolder
+import com.ogrishi.hovermusic.utils.PodcastProgress
+import com.ogrishi.hovermusic.utils.PodcastShowStore
+import com.ogrishi.hovermusic.utils.dataStore
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -483,9 +483,9 @@ internal constructor(
           artistStatsRows.take(5).map { row ->
             val artistObj =
               topArtistsMap[row.artistId]
-                ?: echo.music.iad1tya.db.entities.Artist(
+                ?: com.ogrishi.hovermusic.db.entities.Artist(
                   artist =
-                    echo.music.iad1tya.db.entities.ArtistEntity(
+                    com.ogrishi.hovermusic.db.entities.ArtistEntity(
                       id = row.artistId,
                       name = row.name,
                       thumbnailUrl = row.thumbnailUrl,

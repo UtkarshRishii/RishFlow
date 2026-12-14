@@ -90,8 +90,8 @@ import com.music.echo.auth.HoverAuthUiState
 import com.music.echo.auth.HoverAuthValidators
 import com.music.echo.auth.HoverAuthViewModel
 import com.music.echo.auth.HoverOtpMode
-import echo.music.iad1tya.R
-import echo.music.iad1tya.ui.component.hoverFrostedGlass
+import com.ogrishi.hovermusic.R
+import com.ogrishi.hovermusic.ui.component.hoverFrostedGlass
 
 private val AppleDarkBg = Color(0xFF000000)
 private val AppleCrimson = Color(0xFFFA2D48)

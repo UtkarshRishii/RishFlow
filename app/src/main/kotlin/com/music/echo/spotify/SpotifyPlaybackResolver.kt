@@ -2,8 +2,8 @@ package com.music.echo.spotify
 
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
-import echo.music.iad1tya.spotify.SpotifyMapper
-import echo.music.iad1tya.spotify.models.SpotifyTrack
+import com.ogrishi.hovermusic.spotify.SpotifyMapper
+import com.ogrishi.hovermusic.spotify.models.SpotifyTrack
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton

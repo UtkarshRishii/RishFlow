@@ -51,9 +51,9 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.music.innertube.YouTube
-import echo.music.iad1tya.R
-import echo.music.iad1tya.models.MediaMetadata
-import echo.music.iad1tya.utils.Wikipedia
+import com.ogrishi.hovermusic.R
+import com.ogrishi.hovermusic.models.MediaMetadata
+import com.ogrishi.hovermusic.utils.Wikipedia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

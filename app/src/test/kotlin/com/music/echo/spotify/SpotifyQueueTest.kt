@@ -2,9 +2,9 @@ package com.music.echo.spotify
 
 import com.music.innertube.models.Artist
 import com.music.innertube.models.SongItem
-import echo.music.iad1tya.models.MediaMetadata
-import echo.music.iad1tya.spotify.models.SpotifySimpleArtist
-import echo.music.iad1tya.spotify.models.SpotifyTrack
+import com.ogrishi.hovermusic.models.MediaMetadata
+import com.ogrishi.hovermusic.spotify.models.SpotifySimpleArtist
+import com.ogrishi.hovermusic.spotify.models.SpotifyTrack
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull

@@ -18,7 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.FileProvider
 import androidx.core.graphics.createBitmap
-import echo.music.iad1tya.db.entities.Song
+import com.ogrishi.hovermusic.db.entities.Song
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID

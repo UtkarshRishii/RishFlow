@@ -1,9 +1,9 @@
 package com.music.echo.ui.screens.wrapped
 
-import echo.music.iad1tya.db.entities.EventWithSong
-import echo.music.iad1tya.db.entities.PlaylistSongMap
-import echo.music.iad1tya.db.entities.Song
-import echo.music.iad1tya.utils.EpisodeProgress
+import com.ogrishi.hovermusic.db.entities.EventWithSong
+import com.ogrishi.hovermusic.db.entities.PlaylistSongMap
+import com.ogrishi.hovermusic.db.entities.Song
+import com.ogrishi.hovermusic.utils.EpisodeProgress
 import java.time.Instant
 import java.time.LocalDate
 import java.time.Month

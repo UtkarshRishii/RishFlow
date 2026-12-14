@@ -8,8 +8,8 @@ import echo.music.core.repository.PlaylistRepositoryImpl
 import echo.music.core.repository.SongRepositoryImpl
 import echo.music.domain.repositories.PlaylistRepository
 import echo.music.domain.repositories.SongRepository
-import echo.music.iad1tya.musicflow.MusicFlowFeedSource
-import echo.music.iad1tya.musicflow.MusicFlowRepository
+import com.ogrishi.hovermusic.musicflow.MusicFlowFeedSource
+import com.ogrishi.hovermusic.musicflow.MusicFlowRepository
 import javax.inject.Singleton
 
 @Module

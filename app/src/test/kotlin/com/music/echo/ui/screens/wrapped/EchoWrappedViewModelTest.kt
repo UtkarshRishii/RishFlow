@@ -2,28 +2,28 @@ package com.music.echo.ui.screens.wrapped
 
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.room.Room
-import echo.music.iad1tya.db.InternalDatabase
-import echo.music.iad1tya.db.MusicDatabase
-import echo.music.iad1tya.db.entities.AlbumArtistMap
-import echo.music.iad1tya.db.entities.AlbumEntity
-import echo.music.iad1tya.db.entities.ArtistEntity
-import echo.music.iad1tya.db.entities.Event
-import echo.music.iad1tya.db.entities.PlaylistEntity
-import echo.music.iad1tya.db.entities.PlaylistSongMap
-import echo.music.iad1tya.db.entities.SongAlbumMap
-import echo.music.iad1tya.db.entities.SongArtistMap
-import echo.music.iad1tya.db.entities.SongEntity
-import echo.music.iad1tya.generate.FakePreferencesDataStore
-import echo.music.iad1tya.generate.FakeSongPlayStatsDao
-import echo.music.iad1tya.generate.FakeTasteProfileDao
-import echo.music.iad1tya.generate.GenresRepository
-import echo.music.iad1tya.generate.TasteProfile
-import echo.music.iad1tya.generate.TasteProfileProvider
-import echo.music.iad1tya.utils.PodcastShowStore
-import echo.music.iad1tya.utils.lastfm.LastFmTasteApi
-import echo.music.iad1tya.utils.lastfm.SimilarArtist
-import echo.music.iad1tya.utils.lastfm.SimilarTrack
-import echo.music.iad1tya.utils.lastfm.Tag
+import com.ogrishi.hovermusic.db.InternalDatabase
+import com.ogrishi.hovermusic.db.MusicDatabase
+import com.ogrishi.hovermusic.db.entities.AlbumArtistMap
+import com.ogrishi.hovermusic.db.entities.AlbumEntity
+import com.ogrishi.hovermusic.db.entities.ArtistEntity
+import com.ogrishi.hovermusic.db.entities.Event
+import com.ogrishi.hovermusic.db.entities.PlaylistEntity
+import com.ogrishi.hovermusic.db.entities.PlaylistSongMap
+import com.ogrishi.hovermusic.db.entities.SongAlbumMap
+import com.ogrishi.hovermusic.db.entities.SongArtistMap
+import com.ogrishi.hovermusic.db.entities.SongEntity
+import com.ogrishi.hovermusic.generate.FakePreferencesDataStore
+import com.ogrishi.hovermusic.generate.FakeSongPlayStatsDao
+import com.ogrishi.hovermusic.generate.FakeTasteProfileDao
+import com.ogrishi.hovermusic.generate.GenresRepository
+import com.ogrishi.hovermusic.generate.TasteProfile
+import com.ogrishi.hovermusic.generate.TasteProfileProvider
+import com.ogrishi.hovermusic.utils.PodcastShowStore
+import com.ogrishi.hovermusic.utils.lastfm.LastFmTasteApi
+import com.ogrishi.hovermusic.utils.lastfm.SimilarArtist
+import com.ogrishi.hovermusic.utils.lastfm.SimilarTrack
+import com.ogrishi.hovermusic.utils.lastfm.Tag
 import java.time.LocalDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -80,7 +80,7 @@ class EchoWrappedViewModelTest {
   fun setup() {
     Dispatchers.setMain(testDispatcher)
     val context = RuntimeEnvironment.getApplication()
-    echo.music.iad1tya.utils.AppContextHolder.initialize(context)
+    com.ogrishi.hovermusic.utils.AppContextHolder.initialize(context)
     WrappedHistoryStore.clearAll(context)
     internalDb =
       Room.inMemoryDatabaseBuilder(context, InternalDatabase::class.java)

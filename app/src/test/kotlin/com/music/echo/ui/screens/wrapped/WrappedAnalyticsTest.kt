@@ -1,13 +1,13 @@
 package com.music.echo.ui.screens.wrapped
 
-import echo.music.iad1tya.db.entities.AlbumEntity
-import echo.music.iad1tya.db.entities.ArtistEntity
-import echo.music.iad1tya.db.entities.Event
-import echo.music.iad1tya.db.entities.EventWithSong
-import echo.music.iad1tya.db.entities.PlaylistSongMap
-import echo.music.iad1tya.db.entities.Song
-import echo.music.iad1tya.db.entities.SongEntity
-import echo.music.iad1tya.utils.EpisodeProgress
+import com.ogrishi.hovermusic.db.entities.AlbumEntity
+import com.ogrishi.hovermusic.db.entities.ArtistEntity
+import com.ogrishi.hovermusic.db.entities.Event
+import com.ogrishi.hovermusic.db.entities.EventWithSong
+import com.ogrishi.hovermusic.db.entities.PlaylistSongMap
+import com.ogrishi.hovermusic.db.entities.Song
+import com.ogrishi.hovermusic.db.entities.SongEntity
+import com.ogrishi.hovermusic.utils.EpisodeProgress
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals

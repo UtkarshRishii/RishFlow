@@ -23,7 +23,7 @@ plugins {
 val vivoIslandPackage = project.findProperty("vivoIslandPackage")?.toString()?.takeIf { it.isNotBlank() }
 
 android {
-  namespace = "echo.music.iad1tya"
+  namespace = "com.ogrishi.hovermusic"
   compileSdk = 37
   ndkVersion = "28.2.13676358"
 

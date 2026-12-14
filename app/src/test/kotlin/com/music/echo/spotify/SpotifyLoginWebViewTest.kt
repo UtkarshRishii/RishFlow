@@ -1,8 +1,8 @@
 package com.music.echo.spotify
 
-import echo.music.iad1tya.ui.screens.intentBrowserFallbackUrl
-import echo.music.iad1tya.ui.screens.isWebViewLoadableUrl
-import echo.music.iad1tya.ui.screens.toSpotifyCookieOrigin
+import com.ogrishi.hovermusic.ui.screens.intentBrowserFallbackUrl
+import com.ogrishi.hovermusic.ui.screens.isWebViewLoadableUrl
+import com.ogrishi.hovermusic.ui.screens.toSpotifyCookieOrigin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

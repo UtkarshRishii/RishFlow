@@ -60,8 +60,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import echo.music.iad1tya.R
-import echo.music.iad1tya.db.entities.Song
+import com.ogrishi.hovermusic.R
+import com.ogrishi.hovermusic.db.entities.Song
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random

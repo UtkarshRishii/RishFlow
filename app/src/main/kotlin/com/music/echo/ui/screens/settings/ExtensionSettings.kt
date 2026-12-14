@@ -20,16 +20,16 @@ import androidx.navigation.NavController
 import com.music.echo.extensions.AddonEndpoint
 import com.music.echo.extensions.ExtensionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
-import echo.music.iad1tya.R
-import echo.music.iad1tya.constants.JioSaavnSourceEnabledKey
-import echo.music.iad1tya.constants.MonochromeSourceEnabledKey
-import echo.music.iad1tya.constants.PreferExtensionAudioKey
-import echo.music.iad1tya.constants.PreferredAudioAddonIdKey
-import echo.music.iad1tya.data.sources.extra.ExtraAudioSources
-import echo.music.iad1tya.ui.component.Material3SettingsGroup
-import echo.music.iad1tya.ui.component.Material3SettingsItem
-import echo.music.iad1tya.ui.utils.backToMain
-import echo.music.iad1tya.utils.rememberPreference
+import com.ogrishi.hovermusic.R
+import com.ogrishi.hovermusic.constants.JioSaavnSourceEnabledKey
+import com.ogrishi.hovermusic.constants.MonochromeSourceEnabledKey
+import com.ogrishi.hovermusic.constants.PreferExtensionAudioKey
+import com.ogrishi.hovermusic.constants.PreferredAudioAddonIdKey
+import com.ogrishi.hovermusic.data.sources.extra.ExtraAudioSources
+import com.ogrishi.hovermusic.ui.component.Material3SettingsGroup
+import com.ogrishi.hovermusic.ui.component.Material3SettingsItem
+import com.ogrishi.hovermusic.ui.utils.backToMain
+import com.ogrishi.hovermusic.utils.rememberPreference
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -102,14 +102,14 @@ fun ExtensionSettingsScreen(
 
   Column(
     Modifier.windowInsetsPadding(
-        echo.music.iad1tya.LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal),
+        com.ogrishi.hovermusic.LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal),
       )
       .verticalScroll(scrollState)
       .padding(horizontal = 16.dp),
   ) {
     Spacer(
       Modifier.windowInsetsPadding(
-        echo.music.iad1tya.LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top),
+        com.ogrishi.hovermusic.LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top),
       ),
     )
     Spacer(Modifier.height(16.dp))
@@ -287,7 +287,7 @@ fun ExtensionSettingsScreen(
                     Icon(
                       painter =
                         androidx.compose.ui.res.painterResource(
-                          echo.music.iad1tya.R.drawable.extension,
+                          com.ogrishi.hovermusic.R.drawable.extension,
                         ),
                       contentDescription = null,
                       tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -297,7 +297,7 @@ fun ExtensionSettingsScreen(
                     Icon(
                       painter =
                         androidx.compose.ui.res.painterResource(
-                          echo.music.iad1tya.R.drawable.extension,
+                          com.ogrishi.hovermusic.R.drawable.extension,
                         ),
                       contentDescription = null,
                       tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -355,7 +355,7 @@ fun ExtensionSettingsScreen(
       var name by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
       var url by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
 
-      echo.music.iad1tya.ui.component.TextFieldDialog(
+      com.ogrishi.hovermusic.ui.component.TextFieldDialog(
         title = { Text("Add Extension") },
         textFields = listOf("Name" to name, "Server URL" to url),
         onTextFieldsChange = { index, value ->
@@ -378,12 +378,12 @@ fun ExtensionSettingsScreen(
     title = { Text("Extension Sources") },
     navigationIcon = {
       if (navController != null) {
-        echo.music.iad1tya.ui.component.IconButton(
+        com.ogrishi.hovermusic.ui.component.IconButton(
           onClick = { navController.navigateUp() },
           onLongClick = navController::backToMain,
         ) {
           Icon(
-            painterResource(echo.music.iad1tya.R.drawable.arrow_back),
+            painterResource(com.ogrishi.hovermusic.R.drawable.arrow_back),
             contentDescription = null,
           )
         }
