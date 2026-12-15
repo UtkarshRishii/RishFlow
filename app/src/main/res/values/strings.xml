@@ -1041,4 +1041,8 @@
     <string name="hover_widget_large_desc">Full Liquid Glass music deck with artwork, progress, shuffle, repeat, and like controls.</string>
     <string name="hover_widget_nothing_playing">Nothing playing</string>
     <string name="hover_widget_tap_to_open">Tap to open Hover Music</string>
+    <string name="hover_widget_play_pause">Play or pause</string>
+    <string name="hover_widget_next">Next track</string>
+    <string name="hover_widget_previous">Previous track</string>
+    <string name="hover_widget_repeat">Repeat mode</string>
 </resources>
