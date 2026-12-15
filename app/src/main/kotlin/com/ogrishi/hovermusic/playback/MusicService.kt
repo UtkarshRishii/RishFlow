@@ -942,7 +942,10 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
           CHANNEL_ID,
           getString(R.string.music_player),
           NotificationManager.IMPORTANCE_LOW,
-        ),
+        ).apply {
+          lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+          setShowBadge(false)
+        },
       )
     } catch (e: Exception) {
       Timber.tag(TAG).e(e, "Failed to create notification channel")

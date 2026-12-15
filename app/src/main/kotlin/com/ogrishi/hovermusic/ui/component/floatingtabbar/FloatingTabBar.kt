@@ -782,27 +782,29 @@ private fun SharedTransitionScope.ExpandedTabs(
         .animateContentSize(),
   ) {
     if (targetWidth > 0.dp) {
+      val indicatorHeight =
+        if (animatedHeight > 0.dp) animatedHeight.coerceIn(42.dp, 48.dp) else 48.dp
       Box(
         Modifier.offset(x = animatedOffset)
           .width(animatedWidth)
-          .height(52.dp)
+          .height(indicatorHeight)
           .clip(shapes.tabShape)
           .background(
             androidx.compose.ui.graphics.Brush.verticalGradient(
               colors =
                 listOf(
-                  androidx.compose.ui.graphics.Color(0xFFFA2D48).copy(alpha = 0.24f),
-                  androidx.compose.ui.graphics.Color.White.copy(alpha = 0.16f),
+                  androidx.compose.ui.graphics.Color.White.copy(alpha = 0.18f),
+                  androidx.compose.ui.graphics.Color(0xFFFA2D48).copy(alpha = 0.18f),
                 ),
             ),
           )
           .border(
-            width = 0.85.dp,
+            width = 0.75.dp,
             brush =
               androidx.compose.ui.graphics.Brush.verticalGradient(
                 listOf(
-                  androidx.compose.ui.graphics.Color.White.copy(alpha = 0.42f),
-                  androidx.compose.ui.graphics.Color(0xFFFA2D48).copy(alpha = 0.35f),
+                  androidx.compose.ui.graphics.Color.White.copy(alpha = 0.50f),
+                  androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f),
                 ),
               ),
             shape = shapes.tabShape,
@@ -822,11 +824,11 @@ private fun SharedTransitionScope.ExpandedTabs(
           animateFloatAsState(
             targetValue =
               when {
-                isPressed -> 0.90f
-                isSelected -> 1.03f
+                isPressed -> 0.92f
+                isSelected -> 1.02f
                 else -> 1.0f
               },
-            animationSpec = spring(stiffness = 620f, dampingRatio = 0.62f),
+            animationSpec = spring(stiffness = 580f, dampingRatio = 0.70f),
             label = "tabScale",
           )
         Tab(
@@ -862,7 +864,8 @@ private fun SharedTransitionScope.ExpandedTabs(
           },
           isInline = false,
           modifier =
-            Modifier.onGloballyPositioned { coords ->
+            Modifier.height(48.dp)
+              .onGloballyPositioned { coords ->
                 tabWidths[index] = with(density) { coords.size.width.toDp() }
                 tabHeights[index] = with(density) { coords.size.height.toDp() }
                 tabOffsets[index] = with(density) { coords.positionInParent().x.toDp() }
@@ -876,7 +879,7 @@ private fun SharedTransitionScope.ExpandedTabs(
               .combinedClickable(
                 onClick = tab.onClick,
                 onLongClick = tab.onLongClick,
-                indication = tab.indication?.invoke(),
+                indication = null,
                 interactionSource = tabInteraction,
               )
               .padding(sizes.tabExpandedContentPadding),
@@ -1202,9 +1205,9 @@ object FloatingTabBarDefaults {
    */
   @Composable
   fun sizes(
-    tabBarContentPadding: PaddingValues = PaddingValues(vertical = 2.dp, horizontal = 4.dp),
+    tabBarContentPadding: PaddingValues = PaddingValues(4.dp),
     tabInlineContentPadding: PaddingValues = PaddingValues(10.dp),
-    tabExpandedContentPadding: PaddingValues = PaddingValues(vertical = 2.dp, horizontal = 20.dp),
+    tabExpandedContentPadding: PaddingValues = PaddingValues(vertical = 0.dp, horizontal = 18.dp),
     componentSpacing: Dp = 8.dp,
     tabSpacing: Dp = 0.dp,
   ): FloatingTabBarSizes =

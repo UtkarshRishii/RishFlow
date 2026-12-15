@@ -378,6 +378,11 @@ dependencies {
   implementation(libs.ffmpeg.kit.audio)
   implementation("io.github.dokar3:quickjs-kt-android:1.0.14")
   implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
+  implementation(libs.zxing.core)
+  implementation(libs.camera.core)
+  implementation(libs.camera.camera2)
+  implementation(libs.camera.lifecycle)
+  implementation(libs.camera.view)
 
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)

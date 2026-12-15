@@ -316,10 +316,10 @@ fun BottomSheetPlayer(
   val playerConnection = LocalPlayerConnection.current ?: return
 
   val (useNewPlayerDesign, onUseNewPlayerDesignChange) =
-    rememberPreference(UseNewPlayerDesignKey, defaultValue = true)
+    rememberPreference(UseNewPlayerDesignKey, defaultValue = false)
   val (musicFlowEnabled) = rememberPreference(MusicFlowEnabledKey, defaultValue = true)
   val showCodecOnPlayer by
-    rememberPreference(com.ogrishi.hovermusic.constants.ShowCodecOnPlayerKey, false)
+    rememberPreference(com.ogrishi.hovermusic.constants.ShowCodecOnPlayerKey, true)
   val hidePlayerSlider by
     rememberPreference(com.ogrishi.hovermusic.constants.HidePlayerSliderKey, false)
   val (hidePlayerThumbnail, onHidePlayerThumbnailChange) =
@@ -1002,6 +1002,17 @@ fun BottomSheetPlayer(
   }
 
   var showSleepTimerDialog by remember { mutableStateOf(false) }
+  var showSignalPathDialog by remember { mutableStateOf(false) }
+
+  if (showSignalPathDialog) {
+    com.ogrishi.hovermusic.audio.HoverSignalPathDialog(
+      format = currentFormatEntity,
+      sleepTimerActive = sleepTimerEnabled,
+      onSelectSleepMinutes = { mins -> playerConnection.service.sleepTimer.start(mins) },
+      onClearSleepTimer = { playerConnection.service.sleepTimer.clear() },
+      onDismiss = { showSignalPathDialog = false },
+    )
+  }
 
   var sleepTimerValue by remember { mutableFloatStateOf(30f) }
   if (showSleepTimerDialog) {
@@ -2548,15 +2559,21 @@ fun BottomSheetPlayer(
           if (sleepTimerEnabled || shouldShowCodecBox) {
             Box(
               modifier =
-                Modifier.clip(RoundedCornerShape(4.dp))
-                  .background(TextBackgroundColor.copy(alpha = 0.08f))
+                Modifier.clip(CircleShape)
+                  .background(TextBackgroundColor.copy(alpha = 0.09f))
                   .border(
                     width = 0.5.dp,
-                    color = TextBackgroundColor.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(4.dp),
+                    color = TextBackgroundColor.copy(alpha = 0.16f),
+                    shape = CircleShape,
                   )
-                  .clickable(enabled = sleepTimerEnabled) { showSleepTimerDialog = true }
-                  .padding(horizontal = 6.dp, vertical = 2.dp),
+                  .clickable {
+                    if (sleepTimerEnabled) {
+                      showSleepTimerDialog = true
+                    } else {
+                      showSignalPathDialog = true
+                    }
+                  }
+                  .padding(horizontal = 8.dp, vertical = 3.dp),
             ) {
               val codecBoxState =
                 when {

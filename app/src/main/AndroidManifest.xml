@@ -4,6 +4,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
@@ -26,7 +28,8 @@
     <!-- Optional: If you also need to scan for Bluetooth devices -->
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
 
-    <!-- Microphone feature for music recognition (not required) -->
+    <!-- Camera & Microphone features (optional) -->
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
@@ -467,10 +470,10 @@
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
-        <!-- Music Widget -->
-        <!-- Music Widget -->
+        <!-- Legacy Music Widget (disabled to keep launcher widget picker clean) -->
         <receiver
             android:name=".widget.MusicWidgetReceiver"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/widget_music_player">
             <intent-filter>
@@ -527,6 +530,7 @@
         <!-- Echo Modern Widget (4x2) -->
         <receiver
             android:name=".widget.EchoModernWidgetReceiver"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/widget_modern_name">
             <intent-filter>
@@ -545,6 +549,7 @@
         <!-- Echo Compact Glow Widget (2x2) -->
         <receiver
             android:name=".widget.EchoSquareWidgetReceiver"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/widget_square_name">
             <intent-filter>
@@ -563,6 +568,7 @@
         <!-- Echo Showcase Card Widget (4x4) -->
         <receiver
             android:name=".widget.EchoShowcaseWidgetReceiver"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/widget_showcase_name">
             <intent-filter>
@@ -581,6 +587,7 @@
         <!-- Echo Slim Pill Strip Widget (4x1) -->
         <receiver
             android:name=".widget.EchoSlimWidgetReceiver"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/widget_slim_name">
             <intent-filter>
@@ -599,6 +606,7 @@
         <!-- Echo Vinyl Square Turntable Widget (2x2/3x3) -->
         <receiver
             android:name=".widget.EchoVinylWidgetReceiver"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/widget_vinyl_name">
             <intent-filter>
@@ -617,6 +625,7 @@
         <!-- Echo Vintage Cream Turntable Widget (4x2) -->
         <receiver
             android:name=".widget.EchoVintageWidgetReceiver"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/widget_vintage_name">
             <intent-filter>
@@ -635,6 +644,7 @@
         <!-- Echo Adaptive Player Widget (2-in-1 Compact / Expanded Queue) -->
         <receiver
             android:name=".widget.EchoAdaptiveWidgetReceiver"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/widget_adaptive_name">
             <intent-filter>

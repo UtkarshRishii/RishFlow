@@ -2030,18 +2030,11 @@ class MainActivity : ComponentActivity() {
             )
           }
 
+          // Deliver broadcasts strictly as system notifications (never a bulky overlay over UI)
           val activeBroadcast by supabaseRepository.activeBroadcast.collectAsState()
-          activeBroadcast?.let { broadcast ->
-            if (!showWelcomeDialog) {
-              com.ogrishi.hovermusic.supabase.HoverBroadcastDialog(
-                broadcast = broadcast,
-                onDismiss = {
-                  coroutineScope.launch {
-                    supabaseRepository.dismissActiveBroadcast(broadcast.id, authenticatedUid)
-                  }
-                },
-              )
-            }
+          LaunchedEffect(activeBroadcast?.id, authenticatedUid) {
+            val broadcast = activeBroadcast ?: return@LaunchedEffect
+            supabaseRepository.dismissActiveBroadcast(broadcast.id, authenticatedUid)
           }
 
           val entitlement by subscriptionManager.entitlement.collectAsState()
@@ -2049,16 +2042,7 @@ class MainActivity : ComponentActivity() {
           val dataStoreSnapshot by context.dataStore.data.collectAsState(initial = null)
           val shownSubAlerts =
             dataStoreSnapshot?.get(com.ogrishi.hovermusic.supabase.SupabasePreferences.ExpiringAlertShownKeys).orEmpty()
-          val shownPostLoginOfferUids =
-            dataStoreSnapshot?.get(com.ogrishi.hovermusic.supabase.SupabasePreferences.PostLoginOfferShownUidsKey).orEmpty()
 
-          var activeSubAlertKey by remember { mutableStateOf<String?>(null) }
-          var activeSubAlertExpired by remember { mutableStateOf(false) }
-          var activeSubAlertDays by remember { mutableStateOf(0) }
-          var activeSubAlertExpiryLabel by remember { mutableStateOf("soon") }
-          var showPostLoginOffer by remember { mutableStateOf(false) }
-          var postLoginTrialBusy by remember { mutableStateOf(false) }
-          var postLoginTrialError by remember { mutableStateOf<String?>(null) }
           var dailyLimitPrompt by remember {
             mutableStateOf<com.ogrishi.hovermusic.subscription.DailyPlaybackLimitStatus?>(null)
           }
@@ -2075,8 +2059,6 @@ class MainActivity : ComponentActivity() {
           LaunchedEffect(authenticatedUid, hasSyncedEntitlementOnce, entitlement, dataStoreSnapshot) {
             val prefsReady = dataStoreSnapshot != null
             if (!prefsReady || authenticatedUid.isNullOrBlank() || !hasSyncedEntitlementOnce) {
-              activeSubAlertKey = null
-              showPostLoginOffer = false
               return@LaunchedEffect
             }
 
@@ -2101,10 +2083,6 @@ class MainActivity : ComponentActivity() {
                       .format(java.time.Instant.parse(it))
                   }.getOrNull()
                 } ?: "soon"
-              activeSubAlertExpired = isExp
-              activeSubAlertDays = entitlement.daysRemaining
-              activeSubAlertExpiryLabel = formattedDate
-              activeSubAlertKey = alertKey
               com.ogrishi.hovermusic.supabase.HoverNotificationHelper.showSubscriptionAlertNotification(
                 context = context,
                 alertKey = alertKey,
@@ -2116,15 +2094,10 @@ class MainActivity : ComponentActivity() {
                   if (isExp) "Renew via UPI anytime starting at ₹49."
                   else "Your pass ends on $formattedDate. Tap to extend anytime.",
               )
-              return@LaunchedEffect
-            }
-
-            if (
-              !entitlement.isPremium &&
-                activeSubAlertKey == null &&
-                authenticatedUid !in shownPostLoginOfferUids
-            ) {
-              showPostLoginOffer = true
+              context.dataStore.edit { prefs ->
+                prefs[com.ogrishi.hovermusic.supabase.SupabasePreferences.ExpiringAlertShownKeys] =
+                  prefs[com.ogrishi.hovermusic.supabase.SupabasePreferences.ExpiringAlertShownKeys].orEmpty() + alertKey
+              }
             }
           }
 
@@ -2163,98 +2136,6 @@ class MainActivity : ComponentActivity() {
                 navController.navigate("premium") { launchSingleTop = true }
               },
               onDismiss = { dailyLimitPrompt = null },
-            )
-          } else if (
-            activeSubAlertKey != null &&
-              !showWelcomeDialog &&
-              activeBroadcast == null &&
-              currentRoute != "premium" &&
-              currentRoute?.startsWith("payment_checkout") != true
-          ) {
-            val dismissingKey = activeSubAlertKey!!
-            com.ogrishi.hovermusic.subscription.HoverSubscriptionAlertDialog(
-              isExpired = activeSubAlertExpired,
-              daysRemaining = activeSubAlertDays,
-              expiresAtLabel = activeSubAlertExpiryLabel,
-              onRenewNow = {
-                activeSubAlertKey = null
-                coroutineScope.launch {
-                  context.dataStore.edit { prefs ->
-                    prefs[com.ogrishi.hovermusic.supabase.SupabasePreferences.ExpiringAlertShownKeys] =
-                      prefs[com.ogrishi.hovermusic.supabase.SupabasePreferences.ExpiringAlertShownKeys].orEmpty() + dismissingKey
-                  }
-                }
-                navController.navigate("premium") { launchSingleTop = true }
-              },
-              onDismiss = {
-                activeSubAlertKey = null
-                coroutineScope.launch {
-                  context.dataStore.edit { prefs ->
-                    prefs[com.ogrishi.hovermusic.supabase.SupabasePreferences.ExpiringAlertShownKeys] =
-                      prefs[com.ogrishi.hovermusic.supabase.SupabasePreferences.ExpiringAlertShownKeys].orEmpty() + dismissingKey
-                  }
-                }
-              },
-            )
-          } else if (
-            showPostLoginOffer &&
-              !showWelcomeDialog &&
-              activeBroadcast == null &&
-              !entitlement.isPremium &&
-              !authenticatedUid.isNullOrBlank() &&
-              currentRoute != "premium" &&
-              currentRoute?.startsWith("payment_checkout") != true
-          ) {
-            val uidToMark = authenticatedUid
-            com.ogrishi.hovermusic.subscription.HoverPostLoginOfferDialog(
-              trialEligible = !entitlement.trialClaimed,
-              isStartingTrial = postLoginTrialBusy,
-              errorMessage = postLoginTrialError,
-              onStartTrial = {
-                if (!postLoginTrialBusy) {
-                  postLoginTrialBusy = true
-                  postLoginTrialError = null
-                  coroutineScope.launch {
-                    subscriptionManager
-                      .startFreeTrial()
-                      .onSuccess {
-                        context.dataStore.edit { prefs ->
-                          prefs[com.ogrishi.hovermusic.supabase.SupabasePreferences.PostLoginOfferShownUidsKey] =
-                            prefs[com.ogrishi.hovermusic.supabase.SupabasePreferences.PostLoginOfferShownUidsKey].orEmpty() + uidToMark
-                        }
-                        showPostLoginOffer = false
-                        android.widget.Toast.makeText(
-                          context,
-                          "7-day Free Trial activated!",
-                          android.widget.Toast.LENGTH_SHORT,
-                        ).show()
-                      }
-                      .onFailure { err ->
-                        postLoginTrialError = err.message ?: "Unable to start trial."
-                      }
-                    postLoginTrialBusy = false
-                  }
-                }
-              },
-              onExplorePlans = {
-                showPostLoginOffer = false
-                coroutineScope.launch {
-                  context.dataStore.edit { prefs ->
-                    prefs[com.ogrishi.hovermusic.supabase.SupabasePreferences.PostLoginOfferShownUidsKey] =
-                      prefs[com.ogrishi.hovermusic.supabase.SupabasePreferences.PostLoginOfferShownUidsKey].orEmpty() + uidToMark
-                  }
-                }
-                navController.navigate("premium") { launchSingleTop = true }
-              },
-              onDismiss = {
-                showPostLoginOffer = false
-                coroutineScope.launch {
-                  context.dataStore.edit { prefs ->
-                    prefs[com.ogrishi.hovermusic.supabase.SupabasePreferences.PostLoginOfferShownUidsKey] =
-                      prefs[com.ogrishi.hovermusic.supabase.SupabasePreferences.PostLoginOfferShownUidsKey].orEmpty() + uidToMark
-                  }
-                }
-              },
             )
           }
 
@@ -2317,6 +2198,11 @@ class MainActivity : ComponentActivity() {
   }
 
   private fun handleDeepLinkIntent(intent: Intent, navController: NavHostController) {
+    if (intent.action == com.ogrishi.hovermusic.supabase.HoverNotificationHelper.ACTION_OPEN_PREMIUM) {
+      intent.action = null
+      navController.navigate("premium") { launchSingleTop = true }
+      return
+    }
     var uri = intent.data
     if (uri == null) {
       val extraText = intent.extras?.getString(Intent.EXTRA_TEXT)

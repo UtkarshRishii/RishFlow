@@ -247,3 +247,77 @@ fun Modifier.hoverFrostedGlass(
     )
     .border(width = 1.dp, brush = Brush.verticalGradient(rimColors), shape = shape)
 }
+
+/**
+ * Single-stroke Liquid Glass chip modifier (no extra Surface BorderStroke needed) ensuring zero
+ * concentric double borders and crisp readable contrast on both light and dark themes.
+ */
+@Composable
+fun Modifier.hoverGlassChip(
+  selected: Boolean,
+  accentTint: Color = MaterialTheme.colorScheme.primary,
+  shape: Shape = RoundedCornerShape(percent = 50),
+): Modifier {
+  val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+  val fillBrush =
+    if (selected) {
+      Brush.verticalGradient(
+        colors =
+          listOf(
+            accentTint.copy(alpha = if (isDark) 0.34f else 0.24f),
+            accentTint.copy(alpha = if (isDark) 0.16f else 0.12f),
+          ),
+      )
+    } else {
+      val base = if (isDark) Color(0xFF151821) else Color(0xFFF3F6FC)
+      Brush.verticalGradient(
+        colors =
+          listOf(
+            base.copy(alpha = if (isDark) 0.86f else 0.90f),
+            base.copy(alpha = if (isDark) 0.72f else 0.78f),
+          ),
+      )
+    }
+
+  val borderBrush =
+    if (selected) {
+      Brush.verticalGradient(
+        colors =
+          listOf(
+            Color.White.copy(alpha = if (isDark) 0.55f else 0.75f),
+            accentTint.copy(alpha = 0.70f),
+          ),
+      )
+    } else {
+      Brush.verticalGradient(
+        colors =
+          listOf(
+            if (isDark) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.85f),
+            if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.10f),
+          ),
+      )
+    }
+
+  return this
+    .clip(shape)
+    .background(fillBrush, shape)
+    .border(width = if (selected) 1.dp else 0.75.dp, brush = borderBrush, shape = shape)
+}
+
+/**
+ * Frosted gradient top bar scrim that fades smoothly toward the list viewport so scrolled content
+ * never bleeds through header titles or system status icons.
+ */
+@Composable
+fun Modifier.hoverTopBarScrim(alpha: Float): Modifier {
+  val clamped = alpha.coerceIn(0f, 1f)
+  if (clamped <= 0.01f) return this
+  val surfaceColor = MaterialTheme.colorScheme.surface
+  return this.background(
+    Brush.verticalGradient(
+      0.0f to surfaceColor.copy(alpha = 0.96f * clamped),
+      0.72f to surfaceColor.copy(alpha = 0.88f * clamped),
+      1.0f to surfaceColor.copy(alpha = 0.0f),
+    ),
+  )
+}

@@ -83,6 +83,8 @@ import com.ogrishi.hovermusic.ui.component.IconButton
 import com.ogrishi.hovermusic.ui.component.Material3SettingsGroup
 import com.ogrishi.hovermusic.ui.component.Material3SettingsItem
 import com.ogrishi.hovermusic.ui.component.hoverFrostedGlass
+import com.ogrishi.hovermusic.ui.component.hoverGlassChip
+import com.ogrishi.hovermusic.ui.component.hoverTopBarScrim
 import com.ogrishi.hovermusic.ui.screens.Screens
 import com.ogrishi.hovermusic.ui.utils.backToMain
 import com.ogrishi.hovermusic.utils.rememberEnumPreference
@@ -623,7 +625,7 @@ fun SettingsScreen(
         )
       }
 
-      // Liquid Glass Category Filter Pills
+      // Liquid Glass Category Filter Pills (single clean stroke via hoverGlassChip)
       Row(
         modifier =
           Modifier.fillMaxWidth()
@@ -633,32 +635,24 @@ fun SettingsScreen(
       ) {
         SettingsCategory.entries.forEach { category ->
           val selected = selectedCategory == category
-          Surface(
-            onClick = { selectedCategory = category },
-            shape = CircleShape,
-            color = Color.Transparent,
-            border =
-              BorderStroke(
-                width = if (selected) 1.25.dp else 0.75.dp,
-                color =
-                  if (selected) AppleCrimson.copy(alpha = 0.85f)
-                  else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
-              ),
+          Box(
+            contentAlignment = Alignment.Center,
             modifier =
-              Modifier.hoverFrostedGlass(
-                shape = CircleShape,
-                elevated = selected,
-                accentTint = if (selected) AppleCrimson else Color.Unspecified,
-              ),
+              Modifier.hoverGlassChip(
+                  selected = selected,
+                  accentTint = AppleCrimson,
+                  shape = CircleShape,
+                )
+                .clickable { selectedCategory = category }
+                .padding(horizontal = 16.dp, vertical = 8.dp),
           ) {
             Text(
               text = category.label,
               fontSize = 13.sp,
               fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
               color =
-                if (selected) MaterialTheme.colorScheme.onSurface
+                if (selected) Color.White
                 else MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp),
             )
           }
         }
@@ -803,7 +797,7 @@ fun SettingsScreen(
       }
     }
 
-    Spacer(modifier = Modifier.height(64.dp))
+    Spacer(modifier = Modifier.height(148.dp))
     Spacer(
       Modifier.windowInsetsPadding(
         LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom),
@@ -814,16 +808,9 @@ fun SettingsScreen(
   Box(
     modifier =
       Modifier.fillMaxWidth()
-        .align(Alignment.TopCenter),
+        .align(Alignment.TopCenter)
+        .hoverTopBarScrim(topBarBackdropAlpha),
   ) {
-    if (topBarBackdropAlpha > 0.01f) {
-      Box(
-        modifier =
-          Modifier.matchParentSize()
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f * topBarBackdropAlpha))
-            .hoverFrostedGlass(shape = RoundedCornerShape(0.dp), elevated = true),
-      )
-    }
     TopAppBar(
       title = {
         AnimatedVisibility(

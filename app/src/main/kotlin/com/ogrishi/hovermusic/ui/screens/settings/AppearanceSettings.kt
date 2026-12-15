@@ -188,9 +188,9 @@ fun AppearanceSettings(
   val coroutineScope = rememberCoroutineScope()
 
   val (useNewPlayerDesign, onUseNewPlayerDesignChange) =
-    rememberPreference(UseNewPlayerDesignKey, defaultValue = true)
+    rememberPreference(UseNewPlayerDesignKey, defaultValue = false)
   val (showCodecOnPlayer, onShowCodecOnPlayerChange) =
-    rememberPreference(com.ogrishi.hovermusic.constants.ShowCodecOnPlayerKey, defaultValue = false)
+    rememberPreference(com.ogrishi.hovermusic.constants.ShowCodecOnPlayerKey, defaultValue = true)
   val (hidePlayerSlider, onHidePlayerSliderChange) =
     rememberPreference(com.ogrishi.hovermusic.constants.HidePlayerSliderKey, defaultValue = false)
   val (hidePlayerThumbnail, onHidePlayerThumbnailChange) =
@@ -1105,9 +1105,10 @@ fun AppearanceSettings(
       items =
         listOfNotNull(
           Material3SettingsItem(
-            isHighlighted = (highlightKey == "Apple Music Inspired"),
+            isHighlighted = (highlightKey == "Hover OG Style" || highlightKey == "Apple Music Inspired"),
             icon = painterResource(R.drawable.apple_music_me),
-            title = { Text("Apple Music Inspired") },
+            title = { Text("Hover OG Style") },
+            description = { Text("Signature Hover OG full-bleed artwork & studio layout") },
             trailingContent = {
               Switch(
                 checked = !useNewPlayerDesign,
@@ -1130,9 +1131,9 @@ fun AppearanceSettings(
               )
             },
             onClick = {
-              val newAppleMusicInspired = useNewPlayerDesign
-              onUseNewPlayerDesignChange(!newAppleMusicInspired)
-              if (newAppleMusicInspired) {
+              val newOgStyle = useNewPlayerDesign
+              onUseNewPlayerDesignChange(!newOgStyle)
+              if (newOgStyle) {
                 onPlayerBackgroundChange(PlayerBackgroundStyle.APPLE_MUSIC)
               }
             },
@@ -1142,7 +1143,7 @@ fun AppearanceSettings(
               isHighlighted = (highlightKey == "Hide volume slider"),
               icon = painterResource(R.drawable.linear_scale),
               title = { Text("Hide volume slider") },
-              description = { Text("Hide the volume slider on the Apple Music player") },
+              description = { Text("Hide the volume slider on the Hover OG player") },
               trailingContent = {
                 Switch(
                   checked = hidePlayerSlider,
@@ -2001,8 +2002,7 @@ fun AppearanceSettings(
           ),
         ),
     )
-    Spacer(modifier = Modifier.height(16.dp))
-
+    Spacer(modifier = Modifier.height(128.dp))
     Spacer(
       Modifier.windowInsetsPadding(
         LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom),

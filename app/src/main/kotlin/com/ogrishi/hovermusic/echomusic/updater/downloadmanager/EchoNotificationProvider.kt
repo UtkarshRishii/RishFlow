@@ -54,11 +54,14 @@ class EchoNotificationProvider(
         player.playbackState != Player.STATE_ENDED
 
     val notification = mediaNotification.notification
+    notification.category = Notification.CATEGORY_TRANSPORT
+    notification.visibility = Notification.VISIBILITY_PUBLIC
     if (shouldBeOngoing) {
       notification.flags = notification.flags or Notification.FLAG_ONGOING_EVENT
     } else {
       notification.flags = notification.flags and Notification.FLAG_ONGOING_EVENT.inv()
     }
+    notification.extras.putBoolean("android.requestPromotedOngoing", shouldBeOngoing)
 
     return MediaNotification(mediaNotification.notificationId, notification)
   }

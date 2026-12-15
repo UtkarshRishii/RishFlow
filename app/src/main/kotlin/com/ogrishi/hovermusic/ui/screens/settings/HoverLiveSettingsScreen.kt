@@ -78,6 +78,7 @@ import com.ogrishi.hovermusic.ui.component.IconButton
 import com.ogrishi.hovermusic.ui.component.Material3SettingsGroup
 import com.ogrishi.hovermusic.ui.component.Material3SettingsItem
 import com.ogrishi.hovermusic.ui.component.hoverFrostedGlass
+import com.ogrishi.hovermusic.ui.component.hoverTopBarScrim
 import com.ogrishi.hovermusic.ui.utils.backToMain
 import com.ogrishi.hovermusic.widget.hover.CompactHoverWidgetProvider
 import com.ogrishi.hovermusic.widget.hover.LargeHoverWidgetProvider
@@ -152,26 +153,15 @@ fun HoverLiveSettingsScreen(
         modifier = Modifier.padding(top = 8.dp, start = 4.dp),
       )
 
-      // In-App Hover Live Liquid Preview (Explicitly clarifies system controls OS surfaces)
-      Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-        modifier = Modifier.fillMaxWidth().hoverFrostedGlass(RoundedCornerShape(24.dp), elevated = true),
+      // In-App Hover Live Liquid Preview (single frosted surface, zero double border)
+      Box(
+        modifier =
+          Modifier.fillMaxWidth()
+            .hoverFrostedGlass(RoundedCornerShape(24.dp), elevated = true, accentTint = LivePurple),
       ) {
         Box(
           modifier =
             Modifier.fillMaxWidth()
-              .background(
-                Brush.linearGradient(
-                  colors =
-                    listOf(
-                      LivePurple.copy(alpha = 0.22f),
-                      LiveBlue.copy(alpha = 0.12f),
-                      Color.Transparent,
-                    ),
-                ),
-              )
               .padding(18.dp),
         ) {
           Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -338,9 +328,11 @@ fun HoverLiveSettingsScreen(
             Material3SettingsItem(
               icon = rememberVectorPainter(Icons.Rounded.BluetoothAudio),
               iconBadgeColor = LiveBlue,
-              title = { Text("Supported Media Surfaces") },
+              title = { Text("Supported Media Surfaces & OEM Capsules") },
               description = {
-                Text("Pixel, Samsung One UI, OPPO ColorOS, Realme UI, Nothing OS, HyperOS, Motorola & Bluetooth AVRCP via standard Android MediaSession")
+                Text(
+                  "Android 16 Promoted Live Updates enabled • Pixel, Samsung One UI Now Bar, OPPO ColorOS, Realme UI, Xiaomi HyperOS, Motorola & Bluetooth AVRCP. Note: vivo OriginOS Atomic Island restricts third-party package names inside com.vivo.musicwidgetmix; notifications & lock-screen cards remain active.",
+                )
               },
             ),
             Material3SettingsItem(
@@ -354,7 +346,7 @@ fun HoverLiveSettingsScreen(
           ),
       )
 
-      Spacer(modifier = Modifier.height(84.dp))
+      Spacer(modifier = Modifier.height(148.dp))
       Spacer(
         Modifier.windowInsetsPadding(
           LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom),
@@ -362,15 +354,7 @@ fun HoverLiveSettingsScreen(
       )
     }
 
-    Box(modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
-      if (topBarBackdropAlpha > 0.01f) {
-        Box(
-          modifier =
-            Modifier.matchParentSize()
-              .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f * topBarBackdropAlpha))
-              .hoverFrostedGlass(shape = RoundedCornerShape(0.dp), elevated = true),
-        )
-      }
+    Box(modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter).hoverTopBarScrim(topBarBackdropAlpha)) {
       TopAppBar(
         title = {
           AnimatedVisibility(

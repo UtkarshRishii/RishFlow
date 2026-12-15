@@ -40,7 +40,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -409,12 +415,12 @@ fun ListenTogetherScreen(navController: NavController, showTopBar: Boolean = fal
               Toast.makeText(context, R.string.error_username_empty, Toast.LENGTH_SHORT).show()
             }
           },
-          onJoinRoom = {
+          onJoinRoom = { explicitCode ->
             val username = usernameInput.takeIf { it.isNotBlank() } ?: savedUsername
             val finalUsername = username.trim()
-            val finalRoomCode = roomCodeInput.trim()
+            val finalRoomCode = (explicitCode ?: roomCodeInput).trim().uppercase()
 
-            if (finalUsername.isNotBlank() && finalRoomCode.length == 8) {
+            if (finalUsername.isNotBlank() && finalRoomCode.length in 6..12) {
               savedUsername = finalUsername
               Toast.makeText(
                   context,
@@ -711,6 +717,14 @@ private fun RoomStatusCard(
 ) {
   var autoApproveFriends by
     rememberPreference(ListenTogetherAutoApprovalKey, defaultValue = true)
+  var showRoomQrDialog by remember { mutableStateOf(false) }
+
+  if (showRoomQrDialog) {
+    HoverRoomQrDialog(
+      roomCode = roomCode,
+      onDismiss = { showRoomQrDialog = false },
+    )
+  }
 
   Box(
     modifier =
@@ -788,7 +802,7 @@ private fun RoomStatusCard(
               contentDescription = stringResource(R.string.copy_link),
               modifier = Modifier.size(18.dp),
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             Text(stringResource(R.string.copy_link))
           }
 
@@ -808,8 +822,19 @@ private fun RoomStatusCard(
               contentDescription = stringResource(R.string.copy_code),
               modifier = Modifier.size(18.dp),
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             Text(stringResource(R.string.copy_code))
+          }
+
+          FilledTonalIconButton(
+            onClick = { showRoomQrDialog = true },
+            modifier = Modifier.size(40.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.QrCode2,
+              contentDescription = "Show Room QR",
+              modifier = Modifier.size(20.dp),
+            )
           }
         }
 
@@ -1480,10 +1505,26 @@ private fun JoinCreateRoomSection(
   waitingForApprovalText: String,
   bringIntoViewRequester: BringIntoViewRequester,
   onCreateRoom: () -> Unit,
-  onJoinRoom: () -> Unit,
+  onJoinRoom: (String?) -> Unit,
   onFieldFocused: () -> Unit = {},
 ) {
   var selectedTab by rememberSaveable { mutableStateOf(0) }
+  var showQrScanner by remember { mutableStateOf(false) }
+
+  if (showQrScanner) {
+    HoverQrScannerDialog(
+      onCodeScanned = { code ->
+        showQrScanner = false
+        selectedTab = 1
+        onRoomCodeChange(code)
+        val hasName = usernameInput.trim().isNotBlank() || savedUsername.isNotBlank()
+        if (hasName) {
+          onJoinRoom(code)
+        }
+      },
+      onDismiss = { showQrScanner = false },
+    )
+  }
 
   Card(
     modifier = Modifier.fillMaxWidth(),
@@ -1594,9 +1635,18 @@ private fun JoinCreateRoomSection(
             )
           },
           trailingIcon = {
-            if (roomCodeInput.isNotBlank()) {
-              MaterialIconButton(onClick = { onRoomCodeChange("") }) {
-                Icon(painterResource(R.drawable.close), null)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              MaterialIconButton(onClick = { showQrScanner = true }) {
+                Icon(
+                  imageVector = Icons.Rounded.QrCodeScanner,
+                  contentDescription = "Scan Room QR",
+                  tint = MaterialTheme.colorScheme.primary,
+                )
+              }
+              if (roomCodeInput.isNotBlank()) {
+                MaterialIconButton(onClick = { onRoomCodeChange("") }) {
+                  Icon(painterResource(R.drawable.close), null)
+                }
               }
             }
           },
@@ -1702,20 +1752,37 @@ private fun JoinCreateRoomSection(
           Text(stringResource(R.string.create_room), fontWeight = FontWeight.SemiBold)
         }
       } else {
-        Button(
-          onClick = onJoinRoom,
+        Row(
           modifier = Modifier.fillMaxWidth(),
-          enabled = hasUsername && hasRoomCode && !isCreatingRoom && !isJoiningRoom,
-          shape = RoundedCornerShape(16.dp),
-          colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Icon(
-            painter = painterResource(R.drawable.login),
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-          )
-          Spacer(Modifier.width(8.dp))
-          Text(stringResource(R.string.join_room), fontWeight = FontWeight.SemiBold)
+          Button(
+            onClick = { onJoinRoom(null) },
+            modifier = Modifier.weight(1f),
+            enabled = hasUsername && hasRoomCode && !isCreatingRoom && !isJoiningRoom,
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary),
+          ) {
+            Icon(
+              painter = painterResource(R.drawable.login),
+              contentDescription = null,
+              modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.join_room), fontWeight = FontWeight.SemiBold)
+          }
+          FilledTonalButton(
+            onClick = { showQrScanner = true },
+            shape = RoundedCornerShape(16.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.QrCodeScanner,
+              contentDescription = "Scan QR",
+              modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text("Scan QR", fontWeight = FontWeight.SemiBold)
+          }
         }
       }
     }

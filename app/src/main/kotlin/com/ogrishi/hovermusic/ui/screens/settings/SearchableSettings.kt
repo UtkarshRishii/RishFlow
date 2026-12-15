@@ -2148,8 +2148,8 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
           "settings/appearance",
         ),
         SearchableSetting(
-          "Apple Music Inspired",
-          "Apple Music inspired UI",
+          "Hover OG Style",
+          "Signature Hover OG player UI",
           "Appearance",
           "settings/appearance",
         ),

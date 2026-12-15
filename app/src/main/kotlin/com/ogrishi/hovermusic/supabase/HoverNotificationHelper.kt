@@ -18,6 +18,7 @@ import timber.log.Timber
 object HoverNotificationHelper {
   private const val BROADCAST_CHANNEL_ID = "hover_broadcasts"
   private const val SUBSCRIPTION_CHANNEL_ID = "hover_subscription_alerts"
+  const val ACTION_OPEN_PREMIUM = "com.ogrishi.hovermusic.action.OPEN_PREMIUM"
 
   fun showBroadcastNotification(context: Context, broadcast: AppBroadcastDto) {
     ensureChannel(
@@ -55,6 +56,7 @@ object HoverNotificationHelper {
       notificationId = ("sub_$alertKey").hashCode(),
       title = title,
       body = body,
+      action = ACTION_OPEN_PREMIUM,
     )
   }
 
@@ -80,6 +82,7 @@ object HoverNotificationHelper {
     notificationId: Int,
     title: String,
     body: String,
+    action: String? = null,
   ) {
     if (
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -91,6 +94,9 @@ object HoverNotificationHelper {
     runCatching {
       val launchIntent =
         Intent(context, MainActivity::class.java).apply {
+          if (!action.isNullOrBlank()) {
+            this.action = action
+          }
           flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
       val pending =
