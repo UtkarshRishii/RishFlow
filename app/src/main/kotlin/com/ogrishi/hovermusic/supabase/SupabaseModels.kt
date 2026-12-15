@@ -12,12 +12,15 @@ object SupabasePreferences {
   val InstallationDeviceIdKey = stringPreferencesKey("supabase_installation_device_id")
   val RecordedDownloadVersionCodeKey = intPreferencesKey("supabase_recorded_download_version_code")
   val DismissedBroadcastIdsKey = stringSetPreferencesKey("supabase_dismissed_broadcast_ids")
+  val NotifiedBroadcastIdsKey = stringSetPreferencesKey("supabase_notified_broadcast_ids")
+  val PostLoginOfferShownUidsKey = stringSetPreferencesKey("hover_post_login_offer_shown_uids")
+  val ExpiringAlertShownKeys = stringSetPreferencesKey("hover_sub_expiring_alert_keys")
   val CachedCustomAvatarUrlKey = stringPreferencesKey("supabase_cached_custom_avatar_url")
 }
 
 data class SupabaseConfig(
-  val baseUrl: String = BuildConfig.SUPABASE_URL,
-  val anonKey: String = BuildConfig.SUPABASE_ANON_KEY,
+  val baseUrl: String = BuildConfig.SUPABASE_URL.ifBlank { "https://sdawgpshvjneofodcwxn.supabase.co" },
+  val anonKey: String = BuildConfig.SUPABASE_ANON_KEY.ifBlank { "sb_publishable_nZ0Br2Bom4zmUCnzaFc9rA_OFpQlyoU" },
 ) {
   private val normalizedBaseUrl: String = baseUrl.trim().trimEnd('/')
   private val cleanAnonKey: String = anonKey.trim()

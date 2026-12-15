@@ -69,6 +69,9 @@ constructor(
   private val _lastError = MutableStateFlow<String?>(null)
   val lastError: StateFlow<String?> = _lastError.asStateFlow()
 
+  private val _hasSyncedOnce = MutableStateFlow(false)
+  val hasSyncedOnce: StateFlow<Boolean> = _hasSyncedOnce.asStateFlow()
+
   private var currentUid: String? = null
 
   init {
@@ -81,6 +84,7 @@ constructor(
           if (uid.isNullOrBlank()) {
             clearEntitlement()
           } else {
+            _hasSyncedOnce.value = false
             hydrateShortLivedCacheIfValid(uid)
             refreshEntitlement(force = true)
           }
@@ -101,6 +105,7 @@ constructor(
         val normalized = dto.copy(plans = effectivePlans)
         _entitlement.value = normalized
         _lastError.value = null
+        _hasSyncedOnce.value = true
         persistShortLivedCache(uid, normalized)
       }
       .onFailure { err ->
@@ -123,6 +128,7 @@ constructor(
   suspend fun clearEntitlement() {
     _entitlement.value = EntitlementResponseDto(plans = PremiumPlanDto.DEFAULT_PLANS)
     _lastError.value = null
+    _hasSyncedOnce.value = false
     context.dataStore.edit { prefs ->
       prefs.remove(SubscriptionCacheKeys.CachedUidKey)
       prefs.remove(SubscriptionCacheKeys.CachedPlanCodeKey)

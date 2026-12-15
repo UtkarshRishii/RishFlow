@@ -409,7 +409,7 @@ fun PlaylistMenu(
                     putExtra(
                       Intent.EXTRA_TEXT,
                       dbPlaylist?.playlist?.browseId?.let {
-                        "https://music.youtube.com/playlist?list=$it"
+                        com.ogrishi.hovermusic.utils.HoverShareLinks.playlistUrl(it)
                       } ?: songs.joinToString("\n") { it.title },
                     )
                   }

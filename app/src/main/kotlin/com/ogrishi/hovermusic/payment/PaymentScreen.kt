@@ -24,10 +24,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.ConfirmationNumber
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -295,6 +301,52 @@ fun PaymentScreen(
         }
       }
 
+      // Premium Features Highlights Card
+      Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+        modifier = Modifier.fillMaxWidth().hoverFrostedGlass(RoundedCornerShape(22.dp)),
+      ) {
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(16.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Text(
+            text = "WHAT'S INCLUDED IN HOVER PREMIUM",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.6.sp,
+            color = HoverCrimson,
+          )
+          PremiumFeatureRow(
+            icon = Icons.Rounded.HighQuality,
+            title = "Lossless Hi-Res Audio & Studio EQ",
+            subtitle = "Bit-perfect playback, 10-band studio DSP & bass contour",
+          )
+          PremiumFeatureRow(
+            icon = Icons.Rounded.GraphicEq,
+            title = "Spatial 8D & Liquid Glass Canvas",
+            subtitle = "Real-time reverb engine & ambient landscape visual player",
+          )
+          PremiumFeatureRow(
+            icon = Icons.Rounded.Groups,
+            title = "Unlimited Listen Together & Live Chat",
+            subtitle = "Zero-latency group sync rooms, volume control & Supabase chat",
+          )
+          PremiumFeatureRow(
+            icon = Icons.Rounded.Translate,
+            title = "AI Lyrics Translation & Hover Wrapped",
+            subtitle = "Synced lyric translations & shareable year-end music cards",
+          )
+          PremiumFeatureRow(
+            icon = Icons.Rounded.CloudDone,
+            title = "Cloud Profile Sync & Multi-Device Pass",
+            subtitle = "Prepaid UPI access across registered Android devices, no auto-debit",
+          )
+        }
+      }
+
       // Plan Selector Header
       Text(
         text = "CHOOSE A PREPAID PLAN",
@@ -520,11 +572,53 @@ fun PaymentScreen(
         }
       }
 
-      Spacer(modifier = Modifier.height(24.dp))
       Spacer(
-        Modifier.windowInsetsPadding(
-          LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom),
-        ),
+        modifier =
+          Modifier.windowInsetsPadding(
+            LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom),
+          )
+      )
+      Spacer(modifier = Modifier.height(104.dp))
+    }
+  }
+}
+
+@Composable
+private fun PremiumFeatureRow(
+  icon: ImageVector,
+  title: String,
+  subtitle: String,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Surface(
+      shape = RoundedCornerShape(12.dp),
+      color = HoverCrimson.copy(alpha = 0.14f),
+      modifier = Modifier.size(34.dp),
+    ) {
+      Box(contentAlignment = Alignment.Center) {
+        Icon(
+          imageVector = icon,
+          contentDescription = null,
+          tint = HoverCrimson,
+          modifier = Modifier.size(18.dp),
+        )
+      }
+    }
+    Column(modifier = Modifier.weight(1f)) {
+      Text(
+        text = title,
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+      Text(
+        text = subtitle,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
   }

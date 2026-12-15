@@ -5,7 +5,7 @@ export interface VerifiedClerkUser {
   sessionId?: string;
 }
 
-const DEFAULT_CLERK_ISSUER = "https://apt-gopher-2514.clerk.accounts.dev";
+const DEFAULT_CLERK_ISSUER = "https://clerk.hovermusic.space";
 const DEFAULT_CLERK_JWKS_URL = `${DEFAULT_CLERK_ISSUER}/.well-known/jwks.json`;
 
 let cachedJwksUrl = "";

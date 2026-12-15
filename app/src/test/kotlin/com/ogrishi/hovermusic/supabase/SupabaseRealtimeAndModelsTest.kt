@@ -46,6 +46,13 @@ class SupabaseRealtimeAndModelsTest {
   }
 
   @Test
+  fun config_defaultConstructorUsesFallbackWhenEnvBlank() {
+    val cfg = SupabaseConfig()
+    assertTrue(cfg.isConfigured)
+    assertTrue(cfg.restUrl("app_broadcasts").startsWith("https://"))
+  }
+
+  @Test
   fun parser_decodesRoomChatPostgresInsertFrame() {
     val frame =
       """

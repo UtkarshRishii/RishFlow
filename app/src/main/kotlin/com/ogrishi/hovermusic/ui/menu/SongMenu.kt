@@ -419,7 +419,10 @@ fun SongMenu(
                     Intent().apply {
                       action = Intent.ACTION_SEND
                       type = "text/plain"
-                      putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
+                      putExtra(
+                        Intent.EXTRA_TEXT,
+                        com.ogrishi.hovermusic.utils.HoverShareLinks.watchUrl(song.id),
+                      )
                     }
                   context.startActivity(Intent.createChooser(intent, null))
                 }

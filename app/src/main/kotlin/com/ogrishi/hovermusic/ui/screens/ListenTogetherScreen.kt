@@ -763,7 +763,10 @@ private fun RoomStatusCard(
 
       if (isHost) {
         Spacer(modifier = Modifier.height(16.dp))
-        val inviteLink = remember(roomCode) { "hovermusic://listen?code=$roomCode" }
+        val inviteLink =
+          remember(roomCode) {
+            com.ogrishi.hovermusic.utils.HoverShareLinks.listenTogetherUrl(roomCode)
+          }
         Row(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),

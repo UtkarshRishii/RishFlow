@@ -2,7 +2,7 @@
 
 Project: `com.ogrishi.hovermusic` (Hover Music)  
 Supabase Project: `sdawgpshvjneofodcwxn` (`https://sdawgpshvjneofodcwxn.supabase.co`)  
-Clerk Issuer: `https://apt-gopher-2514.clerk.accounts.dev`  
+Clerk Issuer: `https://clerk.hovermusic.space`  
 Gram UPI Gateway Base URL: `https://gateway.anujbots.in/`  
 Future Admin Portal Domain: `https://ogmusic.hovermusic.space`
 
@@ -19,8 +19,8 @@ Future Admin Portal Domain: `https://ogmusic.hovermusic.space`
    - `GRAM_WEBHOOK_SECRET` *(HMAC-SHA256 webhook verification secret from Gram Dashboard)*
    - `COUPON_HASH_SECRET` *(random 32-byte hex secret used to HMAC-SHA256 normalize & hash coupon codes)*
    - `WEBHOOK_WORKER_SECRET` *(random bearer/header secret for scheduled recovery sweeps)*
-   - `CLERK_ISSUER` = `https://apt-gopher-2514.clerk.accounts.dev`
-   - `CLERK_JWKS_URL` = `https://apt-gopher-2514.clerk.accounts.dev/.well-known/jwks.json`
+   - `CLERK_ISSUER` = `https://clerk.hovermusic.space`
+   - `CLERK_JWKS_URL` = `https://clerk.hovermusic.space/.well-known/jwks.json`
    - `SUPABASE_URL` & `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_SECRET_KEY` (auto-provided by Supabase Edge Runtime)
 
 ---
@@ -109,6 +109,6 @@ Returns server-authoritative entitlement state, remaining days, trial claim stat
 3. **Configure Gram Webhook URL**:
    `https://sdawgpshvjneofodcwxn.supabase.co/functions/v1/gram-webhook`
 4. **Enable Clerk Third-Party Auth in Supabase Dashboard** (optional for direct client PostgREST RLS):
-   - In Clerk Dashboard (`apt-gopher-2514.clerk.accounts.dev`), enable the Supabase integration so session tokens include `"role": "authenticated"`.
-   - In Supabase Dashboard (`Authentication -> Third-Party Auth`), add **Clerk** with domain `apt-gopher-2514.clerk.accounts.dev`.
+   - In Clerk Dashboard (`clerk.hovermusic.space`), enable the Supabase integration so session tokens include `"role": "authenticated"`.
+   - In Supabase Dashboard (`Authentication -> Third-Party Auth`), add **Clerk** with domain `clerk.hovermusic.space`.
 5. **Schedule Recovery Worker** (optional): call `POST /functions/v1/process-gram-webhooks` every 1-2 minutes with header `x-worker-secret`.

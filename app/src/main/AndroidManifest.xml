@@ -151,6 +151,9 @@
 
                 <data android:scheme="http" />
                 <data android:scheme="https" />
+                <data android:host="hovermusic.space" />
+                <data android:host="www.hovermusic.space" />
+                <data android:host="share.hovermusic.space" />
                 <data android:host="hovermusic.app" />
                 <data android:host="share.hovermusic.app" />
                 <data android:pathPrefix="/" />

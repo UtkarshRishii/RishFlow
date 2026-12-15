@@ -65,18 +65,19 @@ android {
     )
 
     val supabaseUrl =
-      (localProperties.getProperty("SUPABASE_URL")
-        ?: project.findProperty("SUPABASE_URL")?.toString()
-        ?: System.getenv("SUPABASE_URL")
-        ?: "https://sdawgpshvjneofodcwxn.supabase.co")
-        .trim()
-        .trimEnd('/')
+      listOfNotNull(
+        localProperties.getProperty("SUPABASE_URL"),
+        project.findProperty("SUPABASE_URL")?.toString(),
+        System.getenv("SUPABASE_URL"),
+      ).map { it.trim() }.firstOrNull { it.isNotBlank() }?.trimEnd('/')
+        ?: "https://sdawgpshvjneofodcwxn.supabase.co"
     val supabaseAnonKey =
-      (localProperties.getProperty("SUPABASE_ANON_KEY")
-        ?: project.findProperty("SUPABASE_ANON_KEY")?.toString()
-        ?: System.getenv("SUPABASE_ANON_KEY")
-        ?: "sb_publishable_nZ0Br2Bom4zmUCnzaFc9rA_OFpQlyoU")
-        .trim()
+      listOfNotNull(
+        localProperties.getProperty("SUPABASE_ANON_KEY"),
+        project.findProperty("SUPABASE_ANON_KEY")?.toString(),
+        System.getenv("SUPABASE_ANON_KEY"),
+      ).map { it.trim() }.firstOrNull { it.isNotBlank() }
+        ?: "sb_publishable_nZ0Br2Bom4zmUCnzaFc9rA_OFpQlyoU"
     buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
     buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
 

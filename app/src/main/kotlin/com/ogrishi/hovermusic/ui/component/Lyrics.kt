@@ -1143,7 +1143,10 @@ fun Lyrics(
                   Intent().apply {
                     action = Intent.ACTION_SEND
                     type = "text/plain"
-                    val songLink = "https://music.youtube.com/watch?v=${mediaMetadata?.id}"
+                    val songLink =
+                      mediaMetadata?.id?.let {
+                        com.ogrishi.hovermusic.utils.HoverShareLinks.watchUrl(it)
+                      } ?: com.ogrishi.hovermusic.utils.HoverShareLinks.BASE_URL
                     putExtra(
                       Intent.EXTRA_TEXT,
                       "\"$lyricsText\"\n\n$songTitle - $artists\n$songLink",

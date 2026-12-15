@@ -3,7 +3,7 @@ project_id = "sdawgpshvjneofodcwxn"
 
 [auth.third_party.clerk]
 enabled = true
-domain = "apt-gopher-2514.clerk.accounts.dev"
+domain = "clerk.hovermusic.space"
 
 [functions.create-gram-order]
 verify_jwt = false

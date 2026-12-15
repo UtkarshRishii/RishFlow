@@ -118,7 +118,7 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
     runCatching {
       com.clerk.api.Clerk.initialize(
         context = this,
-        publishableKey = "pk_test_YXB0LWdvcGhlci0yNTE0LmNsZXJrLmFjY291bnRzLmRldiQ",
+        publishableKey = "pk_live_Y2xlcmsuaG92ZXJtdXNpYy5zcGFjZSQ",
       )
     }.onFailure { err ->
       Timber.w(err, "Clerk initialization deferred or unavailable in current runtime")

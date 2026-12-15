@@ -414,7 +414,11 @@ constructor(
             else json.decodeFromString<List<AppBroadcastDto>>(raw)
           }
         val dismissed = context.dataStore.data.first()[SupabasePreferences.DismissedBroadcastIdsKey].orEmpty()
-        _activeBroadcast.value = selectEligibleBroadcast(broadcasts, dismissed, BuildConfig.VERSION_CODE)
+        val picked = selectEligibleBroadcast(broadcasts, dismissed, BuildConfig.VERSION_CODE)
+        _activeBroadcast.value = picked
+        if (picked != null) {
+          notifyBroadcastIfUnseen(picked)
+        }
       }.onFailure { err ->
         Timber.tag(TAG).d(err, "Unable to refresh broadcasts")
       }
@@ -461,6 +465,17 @@ constructor(
     val picked = selectEligibleBroadcast(listOf(event.broadcast), dismissed, BuildConfig.VERSION_CODE)
     if (picked != null) {
       _activeBroadcast.value = picked
+      notifyBroadcastIfUnseen(picked)
+    }
+  }
+
+  private suspend fun notifyBroadcastIfUnseen(broadcast: AppBroadcastDto) {
+    val notified = context.dataStore.data.first()[SupabasePreferences.NotifiedBroadcastIdsKey].orEmpty()
+    if (broadcast.id in notified) return
+    HoverNotificationHelper.showBroadcastNotification(context, broadcast)
+    context.dataStore.edit { prefs ->
+      val current = prefs[SupabasePreferences.NotifiedBroadcastIdsKey].orEmpty()
+      prefs[SupabasePreferences.NotifiedBroadcastIdsKey] = current + broadcast.id
     }
   }
 

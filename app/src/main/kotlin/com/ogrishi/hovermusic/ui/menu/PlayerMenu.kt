@@ -488,7 +488,7 @@ fun PlayerMenu(
                     type = "text/plain"
                     putExtra(
                       android.content.Intent.EXTRA_TEXT,
-                      "https://music.youtube.com/watch?v=${mediaMetadata.id}",
+                      com.ogrishi.hovermusic.utils.HoverShareLinks.watchUrl(mediaMetadata.id),
                     )
                   }
                 context.startActivity(android.content.Intent.createChooser(intent, null))
