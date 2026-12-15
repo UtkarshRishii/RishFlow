@@ -356,7 +356,9 @@ fun AlbumMenu(
                     type = "text/plain"
                     putExtra(
                       Intent.EXTRA_TEXT,
-                      com.ogrishi.hovermusic.utils.HoverShareLinks.playlistUrl(album.album.playlistId),
+                      album.album.playlistId?.let {
+                        com.ogrishi.hovermusic.utils.HoverShareLinks.playlistUrl(it)
+                      } ?: com.ogrishi.hovermusic.utils.HoverShareLinks.browseUrl(album.id),
                     )
                   }
                 context.startActivity(Intent.createChooser(intent, null))

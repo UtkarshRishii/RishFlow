@@ -826,7 +826,9 @@ fun AlbumScreen(
                     type = "text/plain"
                     putExtra(
                       android.content.Intent.EXTRA_TEXT,
-                      com.ogrishi.hovermusic.utils.HoverShareLinks.playlistUrl(albumWithSongs.album.playlistId),
+                      albumWithSongs.album.playlistId?.let {
+                        com.ogrishi.hovermusic.utils.HoverShareLinks.playlistUrl(it)
+                      } ?: com.ogrishi.hovermusic.utils.HoverShareLinks.browseUrl(albumWithSongs.album.id),
                     )
                   }
                 context.startActivity(android.content.Intent.createChooser(intent, null))
