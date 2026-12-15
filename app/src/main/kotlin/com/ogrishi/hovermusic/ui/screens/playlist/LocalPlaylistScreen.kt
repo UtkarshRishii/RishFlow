@@ -1,8 +1,6 @@
 package com.ogrishi.hovermusic.ui.screens.playlist
 
-import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.launch
-
 import com.ogrishi.hovermusic.ui.component.hoverFrostedGlass
 import com.ogrishi.hovermusic.ui.component.hoverGlassChip
 import com.ogrishi.hovermusic.ui.menu.shareHoverLocalPlaylist

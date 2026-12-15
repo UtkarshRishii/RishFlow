@@ -1,7 +1,5 @@
 package com.ogrishi.hovermusic.ui.screens.playlist
 
-import androidx.compose.ui.graphics.Color
-
 import com.ogrishi.hovermusic.ui.component.hoverFrostedGlass
 
 import android.content.Intent
