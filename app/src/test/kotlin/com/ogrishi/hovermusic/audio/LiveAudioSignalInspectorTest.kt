@@ -23,6 +23,7 @@ class LiveAudioSignalInspectorTest {
         sampleRate = 48_000,
         contentLength = 4_200_000L,
         loudnessDb = -2.5,
+        playbackUrl = null,
       )
     assertEquals("OPUS • 160 kbps • 48 kHz", LiveAudioSignalInspector.formatCodecSummary(entity))
   }
@@ -39,6 +40,7 @@ class LiveAudioSignalInspectorTest {
         sampleRate = 96_000,
         contentLength = 25_000_000L,
         loudnessDb = -1.2,
+        playbackUrl = null,
       )
     assertEquals("FLAC • 920 kbps • 96 kHz", LiveAudioSignalInspector.formatCodecSummary(entity))
   }
