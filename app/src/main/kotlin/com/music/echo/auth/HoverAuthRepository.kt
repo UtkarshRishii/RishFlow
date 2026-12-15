@@ -696,6 +696,12 @@ private fun <T : Any> ClerkResult<T, ClerkErrorResponse>.requireSuccess(fallback
           ?: errorMessage.takeIf { it.isNotBlank() }
           ?: throwable?.localizedMessage
           ?: fallbackMessage
-      throw IllegalStateException(msg, throwable)
+      val friendlyMsg =
+        if (msg.contains("native api disabled", ignoreCase = true)) {
+          "Clerk Native API is disabled on clerk.hovermusic.space. Enable Native API in Clerk Dashboard -> Configure -> Developers -> Native applications."
+        } else {
+          msg
+        }
+      throw IllegalStateException(friendlyMsg, throwable)
     }
   }

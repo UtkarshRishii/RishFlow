@@ -255,27 +255,29 @@ constructor(
 
   suspend fun recordInstallDownloadIfNeeded(userId: String? = null) {
     if (!config.isConfigured) return
-    runCatching {
-      val prefs = context.dataStore.data.first()
-      val recordedVersion = prefs[SupabasePreferences.RecordedDownloadVersionCodeKey] ?: -1
-      val currentVersion = BuildConfig.VERSION_CODE
-      if (recordedVersion == currentVersion) return
+    withContext(Dispatchers.IO) {
+      runCatching {
+        val prefs = context.dataStore.data.first()
+        val recordedVersion = prefs[SupabasePreferences.RecordedDownloadVersionCodeKey] ?: -1
+        val currentVersion = BuildConfig.VERSION_CODE
+        if (recordedVersion == currentVersion) return@withContext
 
-      val deviceId = getOrCreateDeviceId()
-      val channel = if (BuildConfig.VERSION_NAME.contains("beta", ignoreCase = true)) "beta" else "stable"
-      val req =
-        RecordAppDownloadRequest(
-          channel = channel,
-          versionCode = currentVersion,
-          versionName = BuildConfig.VERSION_NAME,
-          deviceId = deviceId,
-          userId = userId,
-        )
-      val body = json.encodeToString(RecordAppDownloadRequest.serializer(), req)
-      executePostJson(config.rpcUrl("record_app_download"), body)
-      context.dataStore.edit { it[SupabasePreferences.RecordedDownloadVersionCodeKey] = currentVersion }
-    }.onFailure { err ->
-      Timber.tag(TAG).d(err, "Deferred download count sync")
+        val deviceId = getOrCreateDeviceId()
+        val channel = if (BuildConfig.VERSION_NAME.contains("beta", ignoreCase = true)) "beta" else "stable"
+        val req =
+          RecordAppDownloadRequest(
+            channel = channel,
+            versionCode = currentVersion,
+            versionName = BuildConfig.VERSION_NAME,
+            deviceId = deviceId,
+            userId = userId,
+          )
+        val body = json.encodeToString(RecordAppDownloadRequest.serializer(), req)
+        executePostJson(config.rpcUrl("record_app_download"), body)
+        context.dataStore.edit { it[SupabasePreferences.RecordedDownloadVersionCodeKey] = currentVersion }
+      }.onFailure { err ->
+        Timber.tag(TAG).w(err, "Deferred download count sync")
+      }
     }
   }
 
