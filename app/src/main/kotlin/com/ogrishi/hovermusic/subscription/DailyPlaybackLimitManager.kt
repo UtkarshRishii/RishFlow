@@ -14,12 +14,6 @@ import dagger.hilt.components.SingletonComponent
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
-
-@EntryPoint
-@InstallIn(SingletonComponent::class)
-interface DailyLimitEntryPoint {
-  fun dailyPlaybackLimitManager(): DailyPlaybackLimitManager
-}
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,6 +29,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface DailyLimitEntryPoint {
+  fun dailyPlaybackLimitManager(): DailyPlaybackLimitManager
+}
 
 data class DailyPlaybackLimitStatus(
   val isPremium: Boolean = false,
