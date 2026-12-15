@@ -1,0 +1,27 @@
+# Hover Music Supabase Project Configuration
+project_id = "sdawgpshvjneofodcwxn"
+
+[auth.third_party.clerk]
+enabled = true
+domain = "apt-gopher-2514.clerk.accounts.dev"
+
+[functions.create-gram-order]
+verify_jwt = false
+
+[functions.gram-webhook]
+verify_jwt = false
+
+[functions.process-gram-webhooks]
+verify_jwt = false
+
+[functions.payment-status]
+verify_jwt = false
+
+[functions.start-free-trial]
+verify_jwt = false
+
+[functions.redeem-coupon]
+verify_jwt = false
+
+[functions.my-entitlement]
+verify_jwt = false

@@ -284,6 +284,8 @@ class MainActivity : ComponentActivity() {
 
   @Inject lateinit var supabaseRepository: com.ogrishi.hovermusic.supabase.SupabaseRepository
 
+  @Inject lateinit var subscriptionManager: com.ogrishi.hovermusic.subscription.SubscriptionManager
+
   @Inject
   lateinit var listenTogetherManager: com.ogrishi.hovermusic.listentogether.ListenTogetherManager
   private lateinit var navController: NavHostController
@@ -706,6 +708,21 @@ class MainActivity : ComponentActivity() {
         (hoverAuthState as? com.music.echo.auth.HoverAuthSessionState.Authenticated)?.profile?.uid
       LaunchedEffect(authenticatedUid) {
         supabaseRepository.startAppTelemetryAndBroadcasts(authenticatedUid)
+        if (!authenticatedUid.isNullOrBlank()) {
+          subscriptionManager.refreshEntitlement(force = false)
+        }
+      }
+      val activityLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+      DisposableEffect(activityLifecycleOwner, authenticatedUid) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+          if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && !authenticatedUid.isNullOrBlank()) {
+            lifecycleScope.launch {
+              subscriptionManager.refreshEntitlement(force = false)
+            }
+          }
+        }
+        activityLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { activityLifecycleOwner.lifecycle.removeObserver(observer) }
       }
       when (hoverAuthState) {
         com.music.echo.auth.HoverAuthSessionState.Loading -> {

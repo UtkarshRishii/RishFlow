@@ -110,6 +110,21 @@ fun NavGraphBuilder.navigationBuilder(
 
   composable("profile") { ProfileScreen(navController, scrollBehavior) }
 
+  composable("premium") {
+    com.ogrishi.hovermusic.payment.PaymentScreen(navController, scrollBehavior)
+  }
+
+  composable(
+    route = "payment_checkout/{planCode}",
+    arguments = listOf(navArgument("planCode") { type = NavType.StringType }),
+  ) { backStackEntry ->
+    val planCode = backStackEntry.arguments?.getString("planCode") ?: "premium_3m"
+    com.ogrishi.hovermusic.payment.PaymentStatusScreen(
+      navController = navController,
+      planCode = planCode,
+    )
+  }
+
   composable(
     route = "ambient_mode?auto={auto}",
     arguments =

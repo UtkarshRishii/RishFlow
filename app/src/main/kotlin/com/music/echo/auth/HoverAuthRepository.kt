@@ -10,6 +10,7 @@ import com.clerk.api.network.model.verification.Verification
 import com.clerk.api.network.serialization.ClerkResult
 import com.clerk.api.network.serialization.errorMessage
 import com.clerk.api.network.serialization.shortErrorMessageOrNull
+import com.clerk.api.session.GetTokenOptions
 import com.clerk.api.signin.SignIn
 import com.clerk.api.signin.attemptFirstFactor
 import com.clerk.api.signin.attemptSecondFactor
@@ -92,19 +93,19 @@ class HoverAuthRepository @Inject constructor(
       val cachedUid = prefs[HoverAuthPreferences.UidKey].orEmpty()
       val cachedUsername = prefs[HoverAuthPreferences.UsernameKey].orEmpty()
       if (cachedCompleted && cachedUid.isNotBlank() && cachedUsername.isNotBlank()) {
-        _sessionState.value =
-          HoverAuthSessionState.Authenticated(
-            HoverUserProfile(
-              uid = cachedUid,
-              username = cachedUsername,
-              displayName = prefs[HoverAuthPreferences.DisplayNameKey].orEmpty().ifBlank { cachedUsername },
-              email = prefs[HoverAuthPreferences.EmailKey].orEmpty(),
-              phoneNumber = prefs[HoverAuthPreferences.PhoneKey].orEmpty(),
-              phoneVerified = prefs[HoverAuthPreferences.PhoneKey].orEmpty().isNotBlank(),
-              photoUrl = prefs[HoverAuthPreferences.PhotoUrlKey].orEmpty(),
-              authProvider = prefs[HoverAuthPreferences.AuthProviderKey].orEmpty().ifBlank { "email" },
-            ),
+        val cachedProfile =
+          HoverUserProfile(
+            uid = cachedUid,
+            username = cachedUsername,
+            displayName = prefs[HoverAuthPreferences.DisplayNameKey].orEmpty().ifBlank { cachedUsername },
+            email = prefs[HoverAuthPreferences.EmailKey].orEmpty(),
+            phoneNumber = prefs[HoverAuthPreferences.PhoneKey].orEmpty(),
+            phoneVerified = prefs[HoverAuthPreferences.PhoneKey].orEmpty().isNotBlank(),
+            photoUrl = prefs[HoverAuthPreferences.PhotoUrlKey].orEmpty(),
+            authProvider = prefs[HoverAuthPreferences.AuthProviderKey].orEmpty().ifBlank { "email" },
           )
+        _sessionState.value = HoverAuthSessionState.Authenticated(cachedProfile)
+        scope.launch { supabaseRepository.syncAuthenticatedUser(cachedProfile) }
       }
 
       combine(Clerk.isInitialized, Clerk.userFlow, Clerk.initializationError) { initialized, user, initErr ->
@@ -602,6 +603,12 @@ class HoverAuthRepository @Inject constructor(
       _sessionState.value = evaluated
       (evaluated as? HoverAuthSessionState.Authenticated)?.profile
         ?: throw IllegalStateException("Profile update incomplete.")
+    }
+
+  suspend fun getSessionJwt(forceRefresh: Boolean = false): String? =
+    when (val res = runCatching { Clerk.auth.getToken(GetTokenOptions(skipCache = forceRefresh)) }.getOrNull()) {
+      is ClerkResult.Success -> res.value.takeIf { it.isNotBlank() }
+      else -> null
     }
 
   suspend fun updateAvatarBytes(jpegBytes: ByteArray): Result<String> {

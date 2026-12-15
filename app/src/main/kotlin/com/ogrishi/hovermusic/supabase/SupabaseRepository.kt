@@ -81,6 +81,9 @@ constructor(
   private val _customAvatarUrl = MutableStateFlow<String?>(null)
   val customAvatarUrl: StateFlow<String?> = _customAvatarUrl.asStateFlow()
 
+  private val _syncError = MutableStateFlow<String?>(null)
+  val syncError: StateFlow<String?> = _syncError.asStateFlow()
+
   private var roomChatCallback: ((ListenTogetherChatMessageDto) -> Unit)? = null
   private var subscribedRoomCode: String? = null
 
@@ -170,8 +173,12 @@ constructor(
           _customAvatarUrl.value = serverAvatar
           context.dataStore.edit { it[SupabasePreferences.CachedCustomAvatarUrlKey] = serverAvatar }
         }
+        _syncError.value = null
         fetchUserDevices(profile.uid)
         serverAvatar
+      }.onFailure { err ->
+        _syncError.value = err.message ?: "Cloud profile sync failed"
+        Timber.tag(TAG).w(err, "Supabase profile/device sync failed")
       }
     }
 

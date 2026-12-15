@@ -33,6 +33,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton as MaterialIconButton
@@ -146,6 +148,18 @@ fun SettingsScreen(
     searchLower.isBlank() || terms.any { it.lowercase().contains(searchLower) }
 
   val accountItems = buildList {
+    if (matches("premium", "subscription", "trial", "coupon", "upi", "billing", "plan")) {
+      add(
+        Material3SettingsItem(
+          isHighlighted = (highlightKey == "Hover Premium"),
+          icon = rememberVectorPainter(Icons.Rounded.WorkspacePremium),
+          iconBadgeColor = AppleCrimson,
+          title = { Text("Hover Premium") },
+          description = { Text("7-day free trial, UPI plans & promo coupons") },
+          onClick = { navController.navigate("premium") },
+        ),
+      )
+    }
     if (matches(accountText, accountDesc, "google", "email", "otp", "youtube", "account")) {
       add(
         Material3SettingsItem(

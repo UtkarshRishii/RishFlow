@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -82,6 +83,7 @@ import com.ogrishi.hovermusic.LocalPlayerAwareWindowInsets
 import com.ogrishi.hovermusic.R
 import com.ogrishi.hovermusic.constants.AccountNameKey
 import com.ogrishi.hovermusic.constants.InnerTubeCookieKey
+import com.ogrishi.hovermusic.subscription.SubscriptionEntryPoint
 import com.ogrishi.hovermusic.supabase.SupabaseEntryPoint
 import com.ogrishi.hovermusic.ui.component.IconButton
 import com.ogrishi.hovermusic.ui.component.Material3SettingsGroup
@@ -119,19 +121,29 @@ fun ProfileScreen(
       SupabaseEntryPoint::class.java,
     ).supabaseRepository()
   }
+  val subscriptionManager = remember {
+    EntryPointAccessors.fromApplication(
+      context.applicationContext,
+      SubscriptionEntryPoint::class.java,
+    ).subscriptionManager()
+  }
   val hoverSessionState by hoverAuthRepository.sessionState.collectAsState()
   val hoverProfile =
     (hoverSessionState as? HoverAuthSessionState.Authenticated)?.profile
+  val entitlement by subscriptionManager.entitlement.collectAsState()
   val userDevices by supabaseRepository.userDevices.collectAsState()
   val downloadStats by supabaseRepository.downloadStats.collectAsState()
   val customAvatarUrl by supabaseRepository.customAvatarUrl.collectAsState()
+  val syncError by supabaseRepository.syncError.collectAsState()
   var currentDeviceId by remember { mutableStateOf("") }
 
   LaunchedEffect(hoverProfile?.uid) {
     currentDeviceId = supabaseRepository.getOrCreateDeviceId()
-    val uid = hoverProfile?.uid
-    if (!uid.isNullOrBlank()) {
-      supabaseRepository.fetchUserDevices(uid)
+    val p = hoverProfile
+    if (p != null) {
+      supabaseRepository.syncAuthenticatedUser(p)
+      supabaseRepository.fetchUserDevices(p.uid)
+      subscriptionManager.refreshEntitlement(force = false)
     }
     supabaseRepository.refreshDownloadStats()
   }
@@ -483,6 +495,47 @@ fun ProfileScreen(
       }
 
       Spacer(modifier = Modifier.height(18.dp))
+
+      Material3SettingsGroup(
+        title = "Membership",
+        scrollState = scrollState,
+        items =
+          listOf(
+            Material3SettingsItem(
+              icon = rememberVectorPainter(Icons.Rounded.WorkspacePremium),
+              iconBadgeColor = if (entitlement.isPremium) Color(0xFF30D158) else Color(0xFFFA2D48),
+              title = {
+                Text(
+                  if (entitlement.isPremium) "Hover Premium Active" else "Get Hover Premium",
+                  fontWeight = FontWeight.SemiBold,
+                )
+              },
+              description = {
+                Text(
+                  if (entitlement.isPremium) {
+                    "${entitlement.daysRemaining} day(s) remaining • Tap to extend or redeem"
+                  } else if (!entitlement.trialClaimed) {
+                    "Start 7-day free trial or subscribe via UPI from ₹49"
+                  } else {
+                    "Subscribe via UPI from ₹49 or redeem a promo coupon"
+                  },
+                )
+              },
+              onClick = { navController.navigate("premium") },
+            ),
+          ),
+      )
+
+      if (!syncError.isNullOrBlank()) {
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+          text = "Cloud sync retrying: $syncError",
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.error,
+        )
+      }
+
+      Spacer(modifier = Modifier.height(16.dp))
 
       Material3SettingsGroup(
         title = "Library & Sync",
