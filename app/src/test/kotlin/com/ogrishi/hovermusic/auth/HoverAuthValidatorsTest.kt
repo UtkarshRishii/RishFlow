@@ -41,8 +41,8 @@ class HoverAuthValidatorsTest {
     assertTrue(HoverAuthValidators.isValidEmail("workwithmrrishi@gmail.com"))
     assertFalse(HoverAuthValidators.isValidEmail("invalid-email"))
 
-    assertTrue(HoverAuthValidators.isStrongPassword("secret1"))
-    assertFalse(HoverAuthValidators.isStrongPassword("12345"))
+    assertTrue(HoverAuthValidators.isStrongPassword("secret12"))
+    assertFalse(HoverAuthValidators.isStrongPassword("1234567"))
 
     val profile =
       HoverUserProfile(

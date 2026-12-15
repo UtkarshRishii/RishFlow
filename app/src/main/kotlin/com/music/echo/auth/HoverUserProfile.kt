@@ -39,7 +39,7 @@ object HoverAuthValidators {
 
   fun isValidPhoneE164(phoneE164: String): Boolean = PHONE_E164_REGEX.matches(phoneE164.trim())
 
-  fun isStrongPassword(password: String): Boolean = password.length >= 6
+  fun isStrongPassword(password: String): Boolean = password.length >= 8
 
   fun isValidOtp(code: String): Boolean = code.trim().length == 6 && code.trim().all { it.isDigit() }
 }

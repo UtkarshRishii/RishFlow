@@ -447,7 +447,7 @@ private fun AppleAuthEmailStep(
       AppleGroupedTextField(
         value = uiState.password,
         onValueChange = onPasswordChange,
-        placeholder = if (uiState.isEmailSignUpMode) "Password (6+ chars)" else "Password",
+        placeholder = if (uiState.isEmailSignUpMode) "Password (8+ chars)" else "Password",
         leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
         trailingIcon = {
           IconButton(onClick = { passwordVisible = !passwordVisible }) {
@@ -675,7 +675,7 @@ private fun AppleAuthResetPasswordStep(
         AppleGroupedTextField(
           value = uiState.newPassword,
           onValueChange = onNewPasswordChange,
-          placeholder = "New password (6+ chars)",
+          placeholder = "New password (8+ chars)",
           leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
           trailingIcon = {
             IconButton(onClick = { passwordVisible = !passwordVisible }) {
@@ -805,7 +805,7 @@ private fun AppleAuthCompleteProfileStep(
         AppleGroupedTextField(
           value = uiState.password,
           onValueChange = onPasswordChange,
-          placeholder = "Create password (6+ chars)",
+          placeholder = "Create password (8+ chars)",
           leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
           trailingIcon = {
             IconButton(onClick = { passwordVisible = !passwordVisible }) {

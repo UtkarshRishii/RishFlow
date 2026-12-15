@@ -212,7 +212,7 @@ class HoverAuthRepository @Inject constructor(
         "Please enter a valid email address."
       }
       require(HoverAuthValidators.isStrongPassword(password)) {
-        "Password must be at least 6 characters."
+        "Password must be at least 8 characters."
       }
 
       val created =
@@ -504,7 +504,7 @@ class HoverAuthRepository @Inject constructor(
       val cleanCode = code.trim()
       require(HoverAuthValidators.isValidOtp(cleanCode)) { "Enter the 6-digit reset code." }
       require(HoverAuthValidators.isStrongPassword(newPassword)) {
-        "Password must be at least 6 characters."
+        "Password must be at least 8 characters."
       }
       val si = resetSignIn ?: throw IllegalStateException("Reset session expired. Request a new code.")
       val verified =
@@ -564,7 +564,7 @@ class HoverAuthRepository @Inject constructor(
       }
       if ("password" in missing) {
         require(HoverAuthValidators.isStrongPassword(cleanPassword.orEmpty())) {
-          "Please create a password (at least 6 characters) to continue."
+          "Please create a password (at least 8 characters) to continue."
         }
       }
 
@@ -697,10 +697,12 @@ private fun <T : Any> ClerkResult<T, ClerkErrorResponse>.requireSuccess(fallback
           ?: throwable?.localizedMessage
           ?: fallbackMessage
       val friendlyMsg =
-        if (msg.contains("native api disabled", ignoreCase = true)) {
-          "Clerk Native API is disabled on clerk.hovermusic.space. Enable Native API in Clerk Dashboard -> Configure -> Developers -> Native applications."
-        } else {
-          msg
+        when {
+          msg.contains("native api disabled", ignoreCase = true) ->
+            "Clerk Native API is disabled on clerk.hovermusic.space. Enable Native API in Clerk Dashboard -> Configure -> Developers -> Native applications."
+          msg.contains("oauth", ignoreCase = true) && msg.contains("disabled", ignoreCase = true) ->
+            "Google Sign-In needs a Google OAuth Client ID & Secret in Clerk Production Dashboard, or continue with Gmail / Email OTP."
+          else -> msg
         }
       throw IllegalStateException(friendlyMsg, throwable)
     }

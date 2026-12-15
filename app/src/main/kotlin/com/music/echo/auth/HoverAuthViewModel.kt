@@ -151,7 +151,7 @@ class HoverAuthViewModel @Inject constructor(
       return
     }
     if (!HoverAuthValidators.isStrongPassword(state.password)) {
-      _uiState.update { it.copy(errorMessage = "Password must be at least 6 characters.") }
+      _uiState.update { it.copy(errorMessage = "Password must be at least 8 characters.") }
       return
     }
 
@@ -204,7 +204,7 @@ class HoverAuthViewModel @Inject constructor(
       return
     }
     if (!HoverAuthValidators.isStrongPassword(state.newPassword)) {
-      _uiState.update { it.copy(errorMessage = "New password must be at least 6 characters.") }
+      _uiState.update { it.copy(errorMessage = "New password must be at least 8 characters.") }
       return
     }
     _uiState.update { it.copy(isBusy = true, errorMessage = null) }
@@ -297,7 +297,7 @@ class HoverAuthViewModel @Inject constructor(
       return
     }
     if (needsPassword && !HoverAuthValidators.isStrongPassword(cur.password)) {
-      _uiState.update { it.copy(errorMessage = "Password must be at least 6 characters.") }
+      _uiState.update { it.copy(errorMessage = "Password must be at least 8 characters.") }
       return
     }
 
