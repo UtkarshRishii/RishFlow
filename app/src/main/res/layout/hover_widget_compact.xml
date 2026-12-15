@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/hover_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/hover_widget_liquid_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="12dp"
+    android:paddingEnd="10dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+
+    <ImageView
+        android:id="@+id/hover_widget_artwork"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:contentDescription="@string/app_name"
+        android:scaleType="centerCrop"
+        android:src="@drawable/hover_primary_logo" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="6dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/hover_widget_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/hover_widget_nothing_playing"
+            android:textColor="#F5F5F7"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/hover_widget_artist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/hover_widget_tap_to_open"
+            android:textColor="#B8BDC9"
+            android:textSize="11.5sp" />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/hover_widget_play_pause"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="@drawable/hover_widget_play_btn_bg"
+        android:contentDescription="@string/action_play_pause"
+        android:padding="10dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_widget_play_bold_white" />
+
+    <ImageButton
+        android:id="@+id/hover_widget_next"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="4dp"
+        android:background="@drawable/hover_widget_icon_btn_bg"
+        android:contentDescription="@string/action_next"
+        android:padding="10dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_widget_skip_next_white" />
+</LinearLayout>

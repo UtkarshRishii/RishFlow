@@ -476,6 +476,13 @@ fun NavGraphBuilder.navigationBuilder(
     )
   }
 
+  composable("settings/hover_live") {
+    com.ogrishi.hovermusic.ui.screens.settings.HoverLiveSettingsScreen(
+      navController,
+      scrollBehavior,
+    )
+  }
+
   composable("uptime") { UptimeScreen(navController, scrollBehavior) }
 
   composable(

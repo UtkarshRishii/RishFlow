@@ -140,6 +140,11 @@
 
                 <data android:scheme="hovermusic" />
                 <data android:host="listen" />
+                <data android:host="watch" />
+                <data android:host="playlist" />
+                <data android:host="channel" />
+                <data android:host="browse" />
+                <data android:host="search" />
             </intent-filter>
 
             <!-- Hover Music Share Links -->
@@ -702,6 +707,60 @@
             android:name=".recognition.RecognitionForegroundService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+
+        <!-- Hover Compact Widget (2x1 / 4x1) -->
+        <receiver
+            android:name=".widget.hover.CompactHoverWidgetProvider"
+            android:exported="true"
+            android:label="@string/hover_widget_compact_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hover_widget_compact_info" />
+        </receiver>
+
+        <!-- Hover Standard Widget (4x2) -->
+        <receiver
+            android:name=".widget.hover.StandardHoverWidgetProvider"
+            android:exported="true"
+            android:label="@string/hover_widget_standard_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hover_widget_standard_info" />
+        </receiver>
+
+        <!-- Hover Large Studio Deck Widget (4x3+) -->
+        <receiver
+            android:name=".widget.hover.LargeHoverWidgetProvider"
+            android:exported="true"
+            android:label="@string/hover_widget_large_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hover_widget_large_info" />
+        </receiver>
+
+        <!-- Internal non-exported playback action router for Hover Widgets -->
+        <receiver
+            android:name=".widget.hover.HoverWidgetActionReceiver"
+            android:exported="false" />
+
+        <!-- Restore Hover Widgets state after reboot or APK update -->
+        <receiver
+            android:name=".widget.hover.HoverWidgetRestoreReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Music Recognizer Quick Settings Tile -->
         <service

@@ -83,6 +83,9 @@ import com.ogrishi.hovermusic.LocalPlayerAwareWindowInsets
 import com.ogrishi.hovermusic.R
 import com.ogrishi.hovermusic.constants.AccountNameKey
 import com.ogrishi.hovermusic.constants.InnerTubeCookieKey
+import com.ogrishi.hovermusic.subscription.DailyLimitEntryPoint
+import com.ogrishi.hovermusic.subscription.DailyPlaybackLimitManager
+import com.ogrishi.hovermusic.subscription.DailyPlaybackLimitStatus
 import com.ogrishi.hovermusic.subscription.SubscriptionEntryPoint
 import com.ogrishi.hovermusic.supabase.SupabaseEntryPoint
 import com.ogrishi.hovermusic.ui.component.IconButton
@@ -127,10 +130,17 @@ fun ProfileScreen(
       SubscriptionEntryPoint::class.java,
     ).subscriptionManager()
   }
+  val dailyLimitManager = remember {
+    EntryPointAccessors.fromApplication(
+      context.applicationContext,
+      DailyLimitEntryPoint::class.java,
+    ).dailyPlaybackLimitManager()
+  }
   val hoverSessionState by hoverAuthRepository.sessionState.collectAsState()
   val hoverProfile =
     (hoverSessionState as? HoverAuthSessionState.Authenticated)?.profile
   val entitlement by subscriptionManager.entitlement.collectAsState()
+  val dailyLimitStatus by dailyLimitManager.status.collectAsState()
   val userDevices by supabaseRepository.userDevices.collectAsState()
   val downloadStats by supabaseRepository.downloadStats.collectAsState()
   val customAvatarUrl by supabaseRepository.customAvatarUrl.collectAsState()
@@ -513,11 +523,11 @@ fun ProfileScreen(
               description = {
                 Text(
                   if (entitlement.isPremium) {
-                    "${entitlement.daysRemaining} day(s) remaining • Tap to extend or redeem"
+                    "${entitlement.daysRemaining} day(s) remaining • Unlimited playback • Tap to manage"
                   } else if (!entitlement.trialClaimed) {
-                    "Start 7-day free trial or subscribe via UPI from ₹49"
+                    "Free pass: ${dailyLimitStatus.remainingSongsToday}/${dailyLimitStatus.dailyLimit} songs left today • Try 7 days free"
                   } else {
-                    "Subscribe via UPI from ₹49 or redeem a promo coupon"
+                    "Free pass: ${dailyLimitStatus.remainingSongsToday}/${dailyLimitStatus.dailyLimit} songs left today • Plans from ₹49"
                   },
                 )
               },

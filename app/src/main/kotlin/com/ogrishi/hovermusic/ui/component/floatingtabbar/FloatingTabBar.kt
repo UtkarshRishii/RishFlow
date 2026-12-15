@@ -32,6 +32,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -48,6 +49,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -747,19 +749,19 @@ private fun SharedTransitionScope.ExpandedTabs(
     animateDpAsState(
       targetValue = targetWidth,
       label = "width",
-      animationSpec = spring(stiffness = 500f, dampingRatio = 0.9f),
+      animationSpec = spring(stiffness = 520f, dampingRatio = 0.82f),
     )
   val animatedHeight by
     animateDpAsState(
       targetValue = targetHeight,
       label = "height",
-      animationSpec = spring(stiffness = 500f, dampingRatio = 0.9f),
+      animationSpec = spring(stiffness = 520f, dampingRatio = 0.82f),
     )
   val animatedOffset by
     animateDpAsState(
       targetValue = targetOffset,
       label = "offset",
-      animationSpec = spring(stiffness = 360f, dampingRatio = 0.78f),
+      animationSpec = spring(stiffness = 440f, dampingRatio = 0.74f),
     )
 
   Box(
@@ -789,14 +791,20 @@ private fun SharedTransitionScope.ExpandedTabs(
             androidx.compose.ui.graphics.Brush.verticalGradient(
               colors =
                 listOf(
-                  androidx.compose.ui.graphics.Color.White.copy(alpha = 0.30f),
-                  androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f),
+                  androidx.compose.ui.graphics.Color(0xFFFA2D48).copy(alpha = 0.24f),
+                  androidx.compose.ui.graphics.Color.White.copy(alpha = 0.16f),
                 ),
             ),
           )
           .border(
-            width = 0.75.dp,
-            color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.28f),
+            width = 0.85.dp,
+            brush =
+              androidx.compose.ui.graphics.Brush.verticalGradient(
+                listOf(
+                  androidx.compose.ui.graphics.Color.White.copy(alpha = 0.42f),
+                  androidx.compose.ui.graphics.Color(0xFFFA2D48).copy(alpha = 0.35f),
+                ),
+              ),
             shape = shapes.tabShape,
           ),
       )
@@ -807,8 +815,22 @@ private fun SharedTransitionScope.ExpandedTabs(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       scope.tabs.forEachIndexed { index, tab ->
+        val tabInteraction = remember(tab.key) { MutableInteractionSource() }
+        val isPressed by tabInteraction.collectIsPressedAsState()
+        val isSelected = (tab.key == selectedTabKey)
+        val tabScale by
+          animateFloatAsState(
+            targetValue =
+              when {
+                isPressed -> 0.90f
+                isSelected -> 1.03f
+                else -> 1.0f
+              },
+            animationSpec = spring(stiffness = 620f, dampingRatio = 0.62f),
+            label = "tabScale",
+          )
         Tab(
-          isSelected = (tab.key == selectedTabKey),
+          isSelected = isSelected,
           icon = {
             Box(
               modifier =
@@ -846,12 +868,16 @@ private fun SharedTransitionScope.ExpandedTabs(
                 tabOffsets[index] = with(density) { coords.positionInParent().x.toDp() }
               }
               .skipToLookaheadSize()
+              .graphicsLayer {
+                scaleX = tabScale
+                scaleY = tabScale
+              }
               .clip(shapes.tabShape)
               .combinedClickable(
                 onClick = tab.onClick,
                 onLongClick = tab.onLongClick,
                 indication = tab.indication?.invoke(),
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = tabInteraction,
               )
               .padding(sizes.tabExpandedContentPadding),
         )
@@ -870,6 +896,14 @@ private fun SharedTransitionScope.ExpandedStandaloneTab(
   modifier: Modifier,
   tabBarContentModifier: Modifier,
 ) {
+  val interactionSource = remember { MutableInteractionSource() }
+  val isPressed by interactionSource.collectIsPressedAsState()
+  val scale by
+    animateFloatAsState(
+      targetValue = if (isPressed) 0.90f else 1.0f,
+      animationSpec = spring(stiffness = 620f, dampingRatio = 0.62f),
+      label = "standaloneScale",
+    )
   Tab(
     icon = standaloneTab.icon,
     title = standaloneTab.title,
@@ -877,6 +911,10 @@ private fun SharedTransitionScope.ExpandedStandaloneTab(
     isStandalone = true,
     modifier =
       modifier
+        .graphicsLayer {
+          scaleX = scale
+          scaleY = scale
+        }
         .sharedElement(
           sharedContentState = rememberSharedContentState("standaloneTab"),
           animatedVisibilityScope = animatedVisibilityScope,
@@ -890,7 +928,7 @@ private fun SharedTransitionScope.ExpandedStandaloneTab(
           onClick = standaloneTab.onClick,
           onLongClick = standaloneTab.onLongClick,
           indication = standaloneTab.indication?.invoke(),
-          interactionSource = remember { MutableInteractionSource() },
+          interactionSource = interactionSource,
         ),
   )
 }

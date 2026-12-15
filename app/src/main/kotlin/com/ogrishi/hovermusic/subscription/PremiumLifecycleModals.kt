@@ -361,3 +361,142 @@ private fun OfferPerkRow(text: String) {
     )
   }
 }
+
+@Composable
+fun HoverDailyLimitDialog(
+  songsPlayedToday: Int,
+  dailyLimit: Int,
+  trialEligible: Boolean,
+  isStartingTrial: Boolean,
+  errorMessage: String?,
+  onStartTrial: () -> Unit,
+  onUpgradeClick: () -> Unit,
+  onDismiss: () -> Unit,
+) {
+  Dialog(
+    onDismissRequest = onDismiss,
+    properties = DialogProperties(usePlatformDefaultWidth = false),
+  ) {
+    Surface(
+      modifier =
+        Modifier.fillMaxWidth()
+          .padding(horizontal = 20.dp)
+          .hoverFrostedGlass(shape = RoundedCornerShape(28.dp), elevated = true),
+      shape = RoundedCornerShape(28.dp),
+      color = Color.Transparent,
+      border = BorderStroke(1.dp, OfferCrimson.copy(alpha = 0.36f)),
+    ) {
+      Box(
+        modifier =
+          Modifier.fillMaxWidth()
+            .background(
+              Brush.verticalGradient(
+                colors =
+                  listOf(
+                    OfferCrimson.copy(alpha = 0.20f),
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
+                  ),
+              ),
+            ),
+      ) {
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(20.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Surface(shape = CircleShape, color = OfferCrimson.copy(alpha = 0.18f)) {
+              Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.WorkspacePremium,
+                  contentDescription = null,
+                  tint = OfferCrimson,
+                  modifier = Modifier.size(14.dp),
+                )
+                Text(
+                  text = "DAILY LIMIT REACHED • $songsPlayedToday/$dailyLimit SONGS",
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.Bold,
+                  letterSpacing = 0.6.sp,
+                  color = OfferCrimson,
+                )
+              }
+            }
+            IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+              Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "Close",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+              )
+            }
+          }
+
+          Text(
+            text = "You've Played All 5 Free Songs Today",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+          )
+
+          Text(
+            text =
+              "Free accounts include up to 5 tracks per day (replaying today's songs still works). Unlock unlimited lossless listening, Spatial DSP & zero daily caps with Hover Premium.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            lineHeight = 20.sp,
+          )
+
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            OfferPerkRow("Unlimited Songs Every Day — Zero Interruptions")
+            OfferPerkRow("Lossless Hi-Res Audio & Studio 10-Band DSP")
+            OfferPerkRow("Prepaid UPI Plans Starting at ₹49/month")
+          }
+
+          if (!errorMessage.isNullOrBlank()) {
+            Text(
+              text = errorMessage,
+              style = MaterialTheme.typography.labelMedium,
+              color = MaterialTheme.colorScheme.error,
+            )
+          }
+
+          if (trialEligible) {
+            Button(
+              onClick = onStartTrial,
+              enabled = !isStartingTrial,
+              shape = RoundedCornerShape(14.dp),
+              colors = ButtonDefaults.buttonColors(containerColor = OfferGold, contentColor = Color.Black),
+              modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) {
+              if (isStartingTrial) {
+                CircularProgressIndicator(
+                  modifier = Modifier.size(18.dp),
+                  strokeWidth = 2.dp,
+                  color = Color.Black,
+                )
+              } else {
+                Text("Unlock 7-Day Free Trial Now", fontWeight = FontWeight.Bold)
+              }
+            }
+          }
+
+          Button(
+            onClick = onUpgradeClick,
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = OfferCrimson, contentColor = Color.White),
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+          ) {
+            Text("View Hover Premium Plans (From ₹49)", fontWeight = FontWeight.Bold)
+          }
+        }
+      }
+    }
+  }
+}

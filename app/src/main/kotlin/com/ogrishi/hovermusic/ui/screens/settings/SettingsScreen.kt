@@ -7,9 +7,13 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -32,7 +36,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -389,6 +395,18 @@ fun SettingsScreen(
   }
 
   val systemItems = buildList {
+    if (matches("hover live", "widgets", "media controls", "lock screen", "notification", "home screen")) {
+      add(
+        Material3SettingsItem(
+          isHighlighted = (highlightKey == "Hover Live & Widgets"),
+          icon = rememberVectorPainter(Icons.Rounded.Sensors),
+          iconBadgeColor = AppleCrimson,
+          title = { Text("Hover Live & Widgets") },
+          description = { Text("System media controls, lock screen & home-screen widgets") },
+          onClick = { navController.navigate("settings/hover_live") },
+        ),
+      )
+    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && matches("supported links", "app linking")) {
       add(
         Material3SettingsItem(
@@ -438,10 +456,18 @@ fun SettingsScreen(
   val allTopLevelItems = accountItems + audioItems + personalizeItems + libraryItems + systemItems
 
   val scrollState = rememberScrollState()
-  val showTopBarTitle by remember { derivedStateOf { scrollState.value > 90 } }
+  val showTopBarTitle by remember { derivedStateOf { scrollState.value > 72 } }
+  val topBarBackdropAlpha by
+    animateFloatAsState(
+      targetValue = if (scrollState.value > 18) 1f else 0f,
+      animationSpec = tween(durationMillis = 160),
+      label = "settingsTopBarAlpha",
+    )
 
+  Box(modifier = Modifier.fillMaxSize()) {
   Column(
-    Modifier.windowInsetsPadding(
+    Modifier.fillMaxSize()
+      .windowInsetsPadding(
         LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal),
       )
       .verticalScroll(scrollState)
@@ -597,7 +623,7 @@ fun SettingsScreen(
         )
       }
 
-      // iOS Category Filter Pills
+      // Liquid Glass Category Filter Pills
       Row(
         modifier =
           Modifier.fillMaxWidth()
@@ -610,18 +636,29 @@ fun SettingsScreen(
           Surface(
             onClick = { selectedCategory = category },
             shape = CircleShape,
-            color =
-              if (selected) MaterialTheme.colorScheme.primary
-              else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+            color = Color.Transparent,
+            border =
+              BorderStroke(
+                width = if (selected) 1.25.dp else 0.75.dp,
+                color =
+                  if (selected) AppleCrimson.copy(alpha = 0.85f)
+                  else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+              ),
+            modifier =
+              Modifier.hoverFrostedGlass(
+                shape = CircleShape,
+                elevated = selected,
+                accentTint = if (selected) AppleCrimson else Color.Unspecified,
+              ),
           ) {
             Text(
               text = category.label,
               fontSize = 13.sp,
-              fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+              fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
               color =
-                if (selected) Color.White
+                if (selected) MaterialTheme.colorScheme.onSurface
                 else MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+              modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp),
             )
           }
         }
@@ -766,7 +803,7 @@ fun SettingsScreen(
       }
     }
 
-    Spacer(modifier = Modifier.height(36.dp))
+    Spacer(modifier = Modifier.height(64.dp))
     Spacer(
       Modifier.windowInsetsPadding(
         LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom),
@@ -774,26 +811,41 @@ fun SettingsScreen(
     )
   }
 
-  TopAppBar(
-    title = {
-      AnimatedVisibility(
-        visible = showTopBarTitle,
-        enter = fadeIn(),
-        exit = fadeOut(),
-      ) {
-        Text("Settings", fontWeight = FontWeight.SemiBold)
-      }
-    },
-    navigationIcon = {
-      IconButton(onClick = navController::navigateUp, onLongClick = navController::backToMain) {
-        Icon(painterResource(R.drawable.arrow_back), contentDescription = null)
-      }
-    },
-    colors =
-      TopAppBarDefaults.topAppBarColors(
-        containerColor = Color.Transparent,
-        scrolledContainerColor = Color.Transparent,
-      ),
-    scrollBehavior = scrollBehavior,
-  )
+  Box(
+    modifier =
+      Modifier.fillMaxWidth()
+        .align(Alignment.TopCenter),
+  ) {
+    if (topBarBackdropAlpha > 0.01f) {
+      Box(
+        modifier =
+          Modifier.matchParentSize()
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f * topBarBackdropAlpha))
+            .hoverFrostedGlass(shape = RoundedCornerShape(0.dp), elevated = true),
+      )
+    }
+    TopAppBar(
+      title = {
+        AnimatedVisibility(
+          visible = showTopBarTitle,
+          enter = fadeIn(tween(150)),
+          exit = fadeOut(tween(120)),
+        ) {
+          Text("Settings", fontWeight = FontWeight.SemiBold)
+        }
+      },
+      navigationIcon = {
+        IconButton(onClick = navController::navigateUp, onLongClick = navController::backToMain) {
+          Icon(painterResource(R.drawable.arrow_back), contentDescription = null)
+        }
+      },
+      colors =
+        TopAppBarDefaults.topAppBarColors(
+          containerColor = Color.Transparent,
+          scrolledContainerColor = Color.Transparent,
+        ),
+      scrollBehavior = scrollBehavior,
+    )
+  }
+  }
 }

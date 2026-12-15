@@ -80,15 +80,15 @@ open class MusicWidgetReceiver : AppWidgetProvider() {
   }
 
   companion object {
-    const val ACTION_PLAY_PAUSE = "com.music.echo.widget.PLAY_PAUSE"
-    const val ACTION_LIKE = "com.music.echo.widget.LIKE"
-    const val ACTION_NEXT = "com.music.echo.widget.NEXT"
-    const val ACTION_PREVIOUS = "com.music.echo.widget.PREVIOUS"
-    const val ACTION_SHUFFLE = "com.music.echo.widget.SHUFFLE"
-    const val ACTION_REPEAT = "com.music.echo.widget.REPEAT"
-    const val ACTION_MUTE = "com.music.echo.widget.MUTE"
-    const val ACTION_SKIP_TO_QUEUE_ITEM = "com.music.echo.widget.SKIP_TO_QUEUE_ITEM"
-    const val ACTION_UPDATE_WIDGET = "com.music.echo.widget.UPDATE_WIDGET"
+    const val ACTION_PLAY_PAUSE = "com.ogrishi.hovermusic.widget.PLAY_PAUSE"
+    const val ACTION_LIKE = "com.ogrishi.hovermusic.widget.LIKE"
+    const val ACTION_NEXT = "com.ogrishi.hovermusic.widget.NEXT"
+    const val ACTION_PREVIOUS = "com.ogrishi.hovermusic.widget.PREVIOUS"
+    const val ACTION_SHUFFLE = "com.ogrishi.hovermusic.widget.SHUFFLE"
+    const val ACTION_REPEAT = "com.ogrishi.hovermusic.widget.REPEAT"
+    const val ACTION_MUTE = "com.ogrishi.hovermusic.widget.MUTE"
+    const val ACTION_SKIP_TO_QUEUE_ITEM = "com.ogrishi.hovermusic.widget.SKIP_TO_QUEUE_ITEM"
+    const val ACTION_UPDATE_WIDGET = "com.ogrishi.hovermusic.widget.UPDATE_WIDGET"
     const val EXTRA_QUEUE_INDEX = "extra_queue_index"
   }
 }

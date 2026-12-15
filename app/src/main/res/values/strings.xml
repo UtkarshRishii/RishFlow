@@ -1031,4 +1031,14 @@
     <string name="theme_mode_monochrome">Monochrome</string>
     <string name="theme_mode_monochrome_desc">Pure neutral grayscale with high contrast</string>
     <string name="bit_perfect_desc">Bit-Perfect, %1$d-bit, %2$s, UAC%3$d</string>
+
+    <!-- Hover Widgets -->
+    <string name="hover_widget_compact_name">Hover Compact</string>
+    <string name="hover_widget_compact_desc">Compact Liquid Glass playback bar with artwork, play/pause, and next track.</string>
+    <string name="hover_widget_standard_name">Hover Standard</string>
+    <string name="hover_widget_standard_desc">Liquid Glass now playing widget with artwork, progress bar, and transport controls.</string>
+    <string name="hover_widget_large_name">Hover Studio Deck</string>
+    <string name="hover_widget_large_desc">Full Liquid Glass music deck with artwork, progress, shuffle, repeat, and like controls.</string>
+    <string name="hover_widget_nothing_playing">Nothing playing</string>
+    <string name="hover_widget_tap_to_open">Tap to open Hover Music</string>
 </resources>

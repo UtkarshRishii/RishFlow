@@ -270,6 +270,10 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
   @Inject lateinit var widgetManager: com.ogrishi.hovermusic.widget.EchoMusicWidgetManager
 
+  @Inject lateinit var hoverLiveRepository: com.ogrishi.hovermusic.hoverlive.HoverLiveRepository
+
+  @Inject lateinit var hoverWidgetUpdater: com.ogrishi.hovermusic.widget.hover.HoverWidgetUpdater
+
   @Inject
   lateinit var listenTogetherManager: com.ogrishi.hovermusic.listentogether.ListenTogetherManager
 
@@ -278,6 +282,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   @Inject lateinit var navidromeRepository: com.music.echo.cloud.NavidromeRepository
 
   @Inject lateinit var jellyfinRepository: com.music.echo.cloud.JellyfinRepository
+
+  @Inject lateinit var dailyPlaybackLimitManager: com.ogrishi.hovermusic.subscription.DailyPlaybackLimitManager
 
   private var trackedMediaItem: MediaItem? = null
   private var trackedDurationMs: Long = 0L
@@ -983,8 +989,11 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
           PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE,
+            Intent(this, MainActivity::class.java).apply {
+              action = MainActivity.ACTION_NOW_PLAYING
+              flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
           ),
         )
         .setBitmapLoader(sessionBitmapLoader)
@@ -4041,6 +4050,16 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         if (trackedPlayStartTs == 0L) {
           trackedPlayStartTs = System.currentTimeMillis()
         }
+        player.currentMediaItem?.mediaId?.let { activeId ->
+          scope.launch {
+            val allowed = dailyPlaybackLimitManager.tryAcquirePlaybackSlot(activeId)
+            if (!allowed && ::player.isInitialized && player.currentMediaItem?.mediaId == activeId) {
+              player.playWhenReady = false
+              player.pause()
+              updateWidgetUI(false)
+            }
+          }
+        }
       } else {
         if (trackedPlayStartTs > 0L) {
           trackedAccumulatedPlayMs += (System.currentTimeMillis() - trackedPlayStartTs)
@@ -4271,6 +4290,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
 
     val mediaId = player.currentMediaItem?.mediaId
+    updateWidgetUI(isPlaying = false, errorMessage = error.localizedMessage ?: "Playback error")
     Timber.tag(TAG)
       .w(
         error,
@@ -5728,25 +5748,31 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     when (intent?.action) {
       MusicWidgetReceiver.ACTION_PLAY_PAUSE -> {
+        if (!::player.isInitialized) return super.onStartCommand(intent, flags, startId)
         if (player.isPlaying) player.pause() else player.play()
         updateWidgetUI(player.isPlaying)
       }
       MusicWidgetReceiver.ACTION_LIKE -> {
+        if (!::player.isInitialized) return super.onStartCommand(intent, flags, startId)
         toggleLike()
       }
       MusicWidgetReceiver.ACTION_NEXT -> {
+        if (!::player.isInitialized) return super.onStartCommand(intent, flags, startId)
         player.seekToNext()
         updateWidgetUI(player.isPlaying)
       }
       MusicWidgetReceiver.ACTION_PREVIOUS -> {
+        if (!::player.isInitialized) return super.onStartCommand(intent, flags, startId)
         player.seekToPrevious()
         updateWidgetUI(player.isPlaying)
       }
       MusicWidgetReceiver.ACTION_SHUFFLE -> {
+        if (!::player.isInitialized) return super.onStartCommand(intent, flags, startId)
         player.shuffleModeEnabled = !player.shuffleModeEnabled
         updateWidgetUI(player.isPlaying)
       }
       MusicWidgetReceiver.ACTION_REPEAT -> {
+        if (!::player.isInitialized) return super.onStartCommand(intent, flags, startId)
         val nextRepeat =
           when (player.repeatMode) {
             Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
@@ -5784,15 +5810,64 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     return super.onStartCommand(intent, flags, startId)
   }
 
-  private fun updateWidgetUI(isPlaying: Boolean) {
+  private fun updateWidgetUI(isPlaying: Boolean, errorMessage: String? = null) {
     scope.launch {
       try {
         val songData = currentSong.value
         val song = songData?.song
-        val songTitle = song?.title ?: getString(R.string.no_song_playing)
+        val currentMeta = if (::player.isInitialized) player.currentMetadata else null
+        val songTitle =
+          song?.title
+            ?: currentMeta?.title
+            ?: getString(R.string.hover_widget_nothing_playing)
         val artistName =
-          songData?.artists?.joinToString(", ") { it.name } ?: getString(R.string.tap_to_open)
+          songData?.artists?.joinToString(", ") { it.name }?.takeIf { it.isNotBlank() }
+            ?: currentMeta?.artists?.joinToString(", ") { it.name }?.takeIf { it.isNotBlank() }
+            ?: getString(R.string.hover_widget_tap_to_open)
         val isLiked = songData?.song?.liked == true
+        val artworkUri = song?.thumbnailUrl ?: currentMeta?.thumbnailUrl
+        val readyPlayer = ::player.isInitialized
+        val hasTrack = song != null || (readyPlayer && player.currentMediaItem != null)
+        val stage =
+          if (readyPlayer) {
+            com.ogrishi.hovermusic.hoverlive.HoverLiveSnapshot.resolveStage(
+              playbackState = player.playbackState,
+              playWhenReady = player.playWhenReady,
+              isPlaying = isPlaying,
+              hasError = errorMessage != null,
+              hasMediaItem = hasTrack,
+            )
+          } else {
+            com.ogrishi.hovermusic.hoverlive.HoverPlaybackStage.IDLE
+          }
+        val durationMs = if (readyPlayer && player.duration != C.TIME_UNSET) player.duration.coerceAtLeast(0L) else 0L
+        val positionMs = if (readyPlayer) player.currentPosition.coerceAtLeast(0L) else 0L
+        val bufferedMs = if (readyPlayer) player.bufferedPosition.coerceAtLeast(0L) else 0L
+
+        val liveSnapshot =
+          com.ogrishi.hovermusic.hoverlive.HoverLiveSnapshot(
+            mediaId = song?.id ?: if (readyPlayer) player.currentMediaItem?.mediaId else null,
+            title = songTitle,
+            artist = artistName,
+            album = songData?.album?.title ?: currentMeta?.album?.title,
+            artworkUri = artworkUri,
+            isPlaying = isPlaying,
+            stage = stage,
+            durationMs = durationMs,
+            positionMs = positionMs,
+            bufferedPositionMs = bufferedMs,
+            isLiked = isLiked,
+            shuffleEnabled = if (readyPlayer) player.shuffleModeEnabled else false,
+            repeatMode = if (readyPlayer) player.repeatMode else Player.REPEAT_MODE_OFF,
+            hasPrevious = readyPlayer && player.hasPreviousMediaItem(),
+            hasNext = readyPlayer && player.hasNextMediaItem(),
+            hasActiveTrack = hasTrack,
+            errorMessage = errorMessage,
+          )
+        hoverWidgetUpdater.publishAndRefresh(
+          snapshot = liveSnapshot,
+          forceImmediate = !isPlaying || errorMessage != null,
+        )
 
         val queueItems = mutableListOf<WidgetQueueItem>()
         if (::player.isInitialized && player.mediaItemCount > 0) {

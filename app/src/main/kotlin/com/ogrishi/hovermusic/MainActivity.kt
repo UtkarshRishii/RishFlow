@@ -287,6 +287,10 @@ class MainActivity : ComponentActivity() {
   @Inject lateinit var subscriptionManager: com.ogrishi.hovermusic.subscription.SubscriptionManager
 
   @Inject
+  lateinit var dailyPlaybackLimitManager:
+    com.ogrishi.hovermusic.subscription.DailyPlaybackLimitManager
+
+  @Inject
   lateinit var listenTogetherManager: com.ogrishi.hovermusic.listentogether.ListenTogetherManager
   private lateinit var navController: NavHostController
   private var pendingIntent: Intent? = null
@@ -410,6 +414,7 @@ class MainActivity : ComponentActivity() {
 
     window.decorView.layoutDirection = View.LAYOUT_DIRECTION_LTR
     WindowCompat.setDecorFitsSystemWindows(window, false)
+    enableHighestRefreshRate()
 
     listenTogetherManager.initialize()
 
@@ -2054,6 +2059,18 @@ class MainActivity : ComponentActivity() {
           var showPostLoginOffer by remember { mutableStateOf(false) }
           var postLoginTrialBusy by remember { mutableStateOf(false) }
           var postLoginTrialError by remember { mutableStateOf<String?>(null) }
+          var dailyLimitPrompt by remember {
+            mutableStateOf<com.ogrishi.hovermusic.subscription.DailyPlaybackLimitStatus?>(null)
+          }
+          var dailyLimitTrialBusy by remember { mutableStateOf(false) }
+          var dailyLimitTrialError by remember { mutableStateOf<String?>(null) }
+
+          LaunchedEffect(dailyPlaybackLimitManager) {
+            dailyPlaybackLimitManager.limitReachedEvents.collect { snapshot ->
+              dailyLimitTrialError = null
+              dailyLimitPrompt = snapshot
+            }
+          }
 
           LaunchedEffect(authenticatedUid, hasSyncedEntitlementOnce, entitlement, dataStoreSnapshot) {
             val prefsReady = dataStoreSnapshot != null
@@ -2111,7 +2128,43 @@ class MainActivity : ComponentActivity() {
             }
           }
 
-          if (
+          if (dailyLimitPrompt != null && !entitlement.isPremium) {
+            val limitState = dailyLimitPrompt!!
+            com.ogrishi.hovermusic.subscription.HoverDailyLimitDialog(
+              songsPlayedToday = limitState.songsPlayedToday,
+              dailyLimit = limitState.dailyLimit,
+              trialEligible = !entitlement.trialClaimed,
+              isStartingTrial = dailyLimitTrialBusy,
+              errorMessage = dailyLimitTrialError,
+              onStartTrial = {
+                if (!dailyLimitTrialBusy) {
+                  dailyLimitTrialBusy = true
+                  dailyLimitTrialError = null
+                  coroutineScope.launch {
+                    subscriptionManager
+                      .startFreeTrial()
+                      .onSuccess {
+                        dailyLimitPrompt = null
+                        android.widget.Toast.makeText(
+                          context,
+                          "7-day Free Trial activated! Enjoy unlimited listening.",
+                          android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                      }
+                      .onFailure { err ->
+                        dailyLimitTrialError = err.message ?: "Unable to start free trial."
+                      }
+                    dailyLimitTrialBusy = false
+                  }
+                }
+              },
+              onUpgradeClick = {
+                dailyLimitPrompt = null
+                navController.navigate("premium") { launchSingleTop = true }
+              },
+              onDismiss = { dailyLimitPrompt = null },
+            )
+          } else if (
             activeSubAlertKey != null &&
               !showWelcomeDialog &&
               activeBroadcast == null &&
@@ -2268,7 +2321,7 @@ class MainActivity : ComponentActivity() {
     if (uri == null) {
       val extraText = intent.extras?.getString(Intent.EXTRA_TEXT)
       if (extraText != null) {
-        val urlRegex = "(https?://[^\\s]+)".toRegex()
+        val urlRegex = "((?:https?://|hovermusic://)[^\\s]+)".toRegex(RegexOption.IGNORE_CASE)
         val match = urlRegex.find(extraText)
         if (match != null) {
           uri = match.value.toUri()
@@ -2281,20 +2334,21 @@ class MainActivity : ComponentActivity() {
     intent.removeExtra(Intent.EXTRA_TEXT)
     val coroutineScope = lifecycle.coroutineScope
 
+    val isHoverCustomScheme = uri.scheme.equals("hovermusic", ignoreCase = true)
+    val routeSegment =
+      if (isHoverCustomScheme) uri.host?.lowercase() else uri.pathSegments.firstOrNull()?.lowercase()
+
     val listenCode =
       uri.getQueryParameter("code")
         ?: uri.getQueryParameter("room")
-        ?: uri.pathSegments.getOrNull(1)
-    val isListenLink =
-      uri.pathSegments.firstOrNull() == "listen" ||
-        uri.host?.equals("listen", ignoreCase = true) == true
-    if (!listenCode.isNullOrBlank() && isListenLink) {
+        ?: if (isHoverCustomScheme) uri.pathSegments.firstOrNull() else uri.pathSegments.getOrNull(1)
+    if (!listenCode.isNullOrBlank() && routeSegment == "listen") {
       val username = dataStore.get(ListenTogetherUsernameKey, "").ifBlank { "Guest" }
       listenTogetherManager.joinRoom(listenCode, username)
       return
     }
 
-    when (val path = uri.pathSegments.firstOrNull()) {
+    when (routeSegment) {
       "playlist" -> {
         val playlistId = validOnlinePlaylistId(uri.getQueryParameter("list"))
         if (playlistId == null) {
@@ -2339,7 +2393,7 @@ class MainActivity : ComponentActivity() {
       else -> {
         val videoId =
           when {
-            path == "watch" -> uri.getQueryParameter("v")
+            routeSegment == "watch" -> uri.getQueryParameter("v")
             uri.host == "youtu.be" ||
               uri.host == "share.hovermusic.app" ||
               uri.host == "hovermusic.space" ||
@@ -2359,20 +2413,24 @@ class MainActivity : ComponentActivity() {
 
         val playlistId = uri.getQueryParameter("list")
 
-        if (videoId != null) {
+        if (!videoId.isNullOrBlank()) {
           coroutineScope.launch(Dispatchers.IO) {
             YouTube.queue(listOf(videoId), playlistId)
               .onSuccess { queue ->
+                val resolvedItem = queue.firstOrNull()
                 withContext(Dispatchers.Main) {
                   var attempts = 0
-                  while (playerConnection == null && attempts < 20) {
+                  while (playerConnection == null && attempts < 50) {
                     delay(100)
                     attempts++
                   }
                   playerConnection?.playQueue(
                     YouTubeQueue(
-                      WatchEndpoint(videoId = queue.firstOrNull()?.id, playlistId = playlistId),
-                      queue.firstOrNull()?.toMediaMetadata(),
+                      WatchEndpoint(
+                        videoId = resolvedItem?.id ?: videoId,
+                        playlistId = playlistId,
+                      ),
+                      resolvedItem?.toMediaMetadata(),
                     ),
                   )
                 }
@@ -2386,7 +2444,7 @@ class MainActivity : ComponentActivity() {
                 val firstItem = queue.firstOrNull()
                 withContext(Dispatchers.Main) {
                   var attempts = 0
-                  while (playerConnection == null && attempts < 20) {
+                  while (playerConnection == null && attempts < 50) {
                     delay(100)
                     attempts++
                   }
@@ -2401,6 +2459,27 @@ class MainActivity : ComponentActivity() {
               .onFailure { reportException(it) }
           }
         }
+      }
+    }
+  }
+
+  private fun enableHighestRefreshRate() {
+    runCatching {
+      val currentDisplay =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display
+        else @Suppress("DEPRECATION") windowManager.defaultDisplay
+      val activeMode = currentDisplay?.mode ?: return
+      val bestMode =
+        currentDisplay.supportedModes
+          .filter {
+            it.physicalWidth == activeMode.physicalWidth &&
+              it.physicalHeight == activeMode.physicalHeight
+          }
+          .maxByOrNull { it.refreshRate }
+      if (bestMode != null && bestMode.modeId != activeMode.modeId) {
+        val params = window.attributes
+        params.preferredDisplayModeId = bestMode.modeId
+        window.attributes = params
       }
     }
   }

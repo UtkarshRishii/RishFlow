@@ -67,7 +67,23 @@ class CoilBitmapLoader(
   /** Loads in flight, so a prefetch and the session's own request share one fetch. */
   private val inFlight = ConcurrentHashMap<String, ListenableFuture<Bitmap>>()
 
-  private fun createFallbackBitmap(): Bitmap = createBitmap(64, 64)
+  private fun createFallbackBitmap(): Bitmap =
+    runCatching {
+      val drawable =
+        androidx.core.content.ContextCompat.getDrawable(
+          context,
+          com.ogrishi.hovermusic.R.drawable.hover_primary_logo,
+        )
+      if (drawable != null) {
+        val bmp = createBitmap(256, 256)
+        val canvas = android.graphics.Canvas(bmp)
+        drawable.setBounds(0, 0, canvas.width, canvas.height)
+        drawable.draw(canvas)
+        bmp
+      } else {
+        createBitmap(64, 64)
+      }
+    }.getOrElse { createBitmap(64, 64) }
 
   private fun Bitmap.copyIfNeeded(): Bitmap {
     return if (isRecycled) {
