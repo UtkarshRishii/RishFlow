@@ -506,6 +506,51 @@ fun ProfileScreen(
 
       Spacer(modifier = Modifier.height(18.dp))
 
+      if (!entitlement.isPremium) {
+        val quotaProgress =
+          (dailyLimitStatus.remainingSongsToday.toFloat() / dailyLimitStatus.dailyLimit.coerceAtLeast(1).toFloat())
+            .coerceIn(0f, 1f)
+        Row(
+          modifier =
+            Modifier.fillMaxWidth()
+              .hoverFrostedGlass(
+                shape = RoundedCornerShape(22.dp),
+                elevated = true,
+                accentTint = Color(0xFFFA2D48),
+              )
+              .clickable { navController.navigate("premium") }
+              .padding(horizontal = 16.dp, vertical = 14.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+          com.ogrishi.hovermusic.ui.component.HoverLiquidProgressRing(
+            progress = quotaProgress,
+            size = 44.dp,
+            strokeWidth = 4.dp,
+            accentColor = Color(0xFFFA2D48),
+          )
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = "${dailyLimitStatus.remainingSongsToday} of ${dailyLimitStatus.dailyLimit} Free Tracks Left Today",
+              style = MaterialTheme.typography.titleSmall,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+              text =
+                if (!entitlement.trialClaimed) "Unlock unlimited skips & lossless with 7-day free trial"
+                else "Upgrade to Hover Premium for unlimited listening",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+      }
+
       Material3SettingsGroup(
         title = "Membership",
         scrollState = scrollState,
@@ -548,21 +593,16 @@ fun ProfileScreen(
       Spacer(modifier = Modifier.height(16.dp))
 
       Material3SettingsGroup(
-        title = "Library & Sync",
+        title = "Social & Activity",
         scrollState = scrollState,
         items =
           listOf(
             Material3SettingsItem(
-              icon = painterResource(R.drawable.account),
+              icon = painterResource(R.drawable.group),
               iconBadgeColor = Color(0xFFFA2D48),
-              title = { Text("YouTube Music & Cloud Sync") },
-              description = {
-                Text(
-                  if (isYtmLinked) "Connected as ${ytmAccountName.ifBlank { "YouTube Music" }}"
-                  else "Connect YouTube Music, Navidrome, or Jellyfin",
-                )
-              },
-              onClick = { navController.navigate("settings/account") },
+              title = { Text("Listen Together & Couples") },
+              description = { Text("Sync playback, heartbeats & live chat in real time") },
+              onClick = { navController.navigate("listen_together") },
             ),
             Material3SettingsItem(
               icon = painterResource(R.drawable.music_history),
@@ -685,7 +725,7 @@ fun ProfileScreen(
           ),
       )
 
-      Spacer(modifier = Modifier.height(32.dp))
+      Spacer(modifier = Modifier.height(76.dp))
       Spacer(
         Modifier.windowInsetsPadding(
           LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom),
@@ -697,6 +737,7 @@ fun ProfileScreen(
   if (showEditUsernameDialog) {
     AlertDialog(
       onDismissRequest = { if (!isSavingUsername) showEditUsernameDialog = false },
+      containerColor = Color(0xFF14161D),
       title = { Text("Update Handle", fontWeight = FontWeight.Bold) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -763,6 +804,7 @@ fun ProfileScreen(
   if (showSignOutConfirm) {
     AlertDialog(
       onDismissRequest = { showSignOutConfirm = false },
+      containerColor = Color(0xFF14161D),
       title = { Text("Sign out of Hover Music?", fontWeight = FontWeight.Bold) },
       text = {
         Text("Your downloaded library stays on this device. You can sign back in anytime.")

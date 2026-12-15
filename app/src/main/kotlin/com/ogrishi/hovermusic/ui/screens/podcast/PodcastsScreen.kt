@@ -2,6 +2,8 @@
 
 package com.ogrishi.hovermusic.ui.screens.podcast
 
+import androidx.compose.foundation.layout.PaddingValues
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -132,7 +134,13 @@ fun PodcastsScreen(
   ) {
     LazyColumn(
       state = lazyListState,
-      contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
+      contentPadding =
+        PaddingValues(
+          start = 0.dp,
+          end = 0.dp,
+          top = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateTopPadding(),
+          bottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding() + 36.dp,
+        ),
       modifier = Modifier.fillMaxSize(),
     ) {
       podcastHome(
@@ -277,7 +285,7 @@ fun PodcastsScreen(
               modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 12.dp),
               contentAlignment = Alignment.Center,
             ) {
-              ContainedLoadingIndicator()
+              com.ogrishi.hovermusic.ui.component.HoverLiquidProgressRing(size = 40.dp)
             }
             ShimmerHost(modifier = Modifier.fillMaxWidth()) {
               Column(

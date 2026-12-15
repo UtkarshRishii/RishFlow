@@ -606,58 +606,14 @@ fun Queue(
       }
 
       if (showSleepTimerDialog) {
-        ActionPromptDialog(
-          titleBar = {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-              Text(
-                text = stringResource(R.string.sleep_timer),
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1,
-                style = MaterialTheme.typography.headlineSmall,
-              )
-            }
+        com.ogrishi.hovermusic.ui.component.HoverSleepTimerDialog(
+          initialMinutes = sleepTimerValue,
+          onStartMinutes = { mins ->
+            sleepTimerValue = mins.toFloat()
+            playerConnection.service.sleepTimer.start(mins)
           },
+          onEndOfTrack = { playerConnection.service.sleepTimer.start(-1) },
           onDismiss = { showSleepTimerDialog = false },
-          onConfirm = {
-            showSleepTimerDialog = false
-            playerConnection.service.sleepTimer.start(sleepTimerValue.roundToInt())
-          },
-          onCancel = { showSleepTimerDialog = false },
-          onReset = { sleepTimerValue = 30f },
-          content = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-              Text(
-                text =
-                  pluralStringResource(
-                    R.plurals.minute,
-                    sleepTimerValue.roundToInt(),
-                    sleepTimerValue.roundToInt(),
-                  ),
-                style = MaterialTheme.typography.bodyLarge,
-              )
-
-              Spacer(Modifier.height(16.dp))
-
-              Slider(
-                value = sleepTimerValue,
-                onValueChange = { sleepTimerValue = it },
-                valueRange = 5f..120f,
-                steps = (120 - 5) / 5 - 1,
-                modifier = Modifier.fillMaxWidth(),
-              )
-
-              Spacer(Modifier.height(8.dp))
-
-              OutlinedButton(
-                onClick = {
-                  showSleepTimerDialog = false
-                  playerConnection.service.sleepTimer.start(-1)
-                },
-              ) {
-                Text(stringResource(R.string.end_of_song))
-              }
-            }
-          },
         )
       }
     },

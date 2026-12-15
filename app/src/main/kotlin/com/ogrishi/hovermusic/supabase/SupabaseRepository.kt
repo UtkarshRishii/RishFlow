@@ -511,6 +511,88 @@ constructor(
       body
     }
   }
+
+  /**
+   * Publishes a custom Hover playlist to Supabase so any listener opening
+   * `https://hovermusic.space/playlist?shared=<id>` can view and import the exact tracks.
+   */
+  suspend fun publishSharedPlaylist(
+    title: String,
+    creatorName: String,
+    creatorUserId: String?,
+    tracks: List<SharedPlaylistTrackDto>,
+  ): Result<String> =
+    withContext(Dispatchers.IO) {
+      if (!config.isConfigured || tracks.isEmpty()) {
+        return@withContext Result.success(
+          com.ogrishi.hovermusic.utils.HoverShareLinks.compactPlaylistFallbackUrl(
+            title = title,
+            trackIds = tracks.map { it.id },
+          ),
+        )
+      }
+      val generatedId = UUID.randomUUID().toString().replace("-", "").take(12)
+      runCatching {
+        val body =
+          json.encodeToString(
+            CreateSharedPlaylistRequest.serializer(),
+            CreateSharedPlaylistRequest(
+              shareId = generatedId,
+              title = title.ifBlank { "Hover Playlist" },
+              creatorName = creatorName.ifBlank { "Hover Listener" },
+              creatorUserId = creatorUserId,
+              tracks = tracks.take(200),
+            ),
+          )
+        executePostJson(config.rpcUrl("create_shared_playlist"), body)
+        com.ogrishi.hovermusic.utils.HoverShareLinks.sharedPlaylistUrl(generatedId)
+      }.recover {
+        com.ogrishi.hovermusic.utils.HoverShareLinks.compactPlaylistFallbackUrl(
+          title = title,
+          trackIds = tracks.map { it.id },
+        )
+      }
+    }
+
+  suspend fun fetchSharedPlaylist(shareId: String): Result<SharedPlaylistDto?> =
+    withContext(Dispatchers.IO) {
+      val clean = shareId.trim()
+      if (!config.isConfigured || clean.isBlank()) {
+        return@withContext Result.success(null)
+      }
+      runCatching {
+        val body =
+          json.encodeToString(
+            GetSharedPlaylistRequest.serializer(),
+            GetSharedPlaylistRequest(shareId = clean),
+          )
+        val raw = executePostJson(config.rpcUrl("get_shared_playlist"), body)
+        json.decodeFromString<List<SharedPlaylistDto>>(raw).firstOrNull()
+      }
+    }
+
+  suspend fun syncDailyPlayback(
+    userKey: String,
+    dayIso: String,
+    localSongIds: Set<String>,
+  ): Set<String> =
+    withContext(Dispatchers.IO) {
+      if (!config.isConfigured) return@withContext localSongIds
+      runCatching {
+        val body =
+          json.encodeToString(
+            SyncDailyPlaybackRequest.serializer(),
+            SyncDailyPlaybackRequest(
+              userKey = userKey,
+              dayIso = dayIso,
+              songIds = localSongIds.toList(),
+            ),
+          )
+        val raw = executePostJson(config.rpcUrl("sync_daily_playback"), body)
+        val merged = json.decodeFromString<List<String>>(raw).toSet()
+        localSongIds + merged
+      }.getOrDefault(localSongIds)
+    }
 }
 
 object SupabaseBroadcastSelector {

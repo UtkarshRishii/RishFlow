@@ -2,4 +2,17 @@
 <resources>
     <!-- Widget Theme for Android 12+ with Dynamic Colors -->
     <style name="Theme.Widget.echomusic" parent="@android:style/Theme.DeviceDefault.DayNight" />
+
+    <style name="Theme.echomusic" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">#07080D</item>
+        <item name="android:windowSplashScreenBackground">#07080D</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/hover_primary_logo</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#12151E</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 </resources>

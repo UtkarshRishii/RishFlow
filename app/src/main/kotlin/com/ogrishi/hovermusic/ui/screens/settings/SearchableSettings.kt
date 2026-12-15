@@ -1373,13 +1373,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "settings/appearance",
     ),
     SearchableSetting(
-      stringResource(R.string.yt_sync),
-      stringResource(R.string.yt_sync_desc),
-      "Account",
-      "settings/account",
-    ),
-    SearchableSetting("Import from Spotify", null, "Backup & Restore", "settings/spotify_import"),
-    SearchableSetting(
       "Import from local file",
       null,
       "Backup & Restore",
@@ -1920,12 +1913,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
           "settings/backup_restore",
         ),
         SearchableSetting(
-          "Import from Spotify",
-          "Import playlists from Spotify",
-          "Backup and Restore",
-          "settings/backup_restore",
-        ),
-        SearchableSetting(
           "Import 'm3u' Playlist",
           "Import an m3u playlist",
           "Backup and Restore",
@@ -1958,12 +1945,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
         SearchableSetting(
           "Add another account",
           "Add a new account",
-          "Account",
-          "settings/account",
-        ),
-        SearchableSetting(
-          "Spotify",
-          "Connect to Spotify",
           "Account",
           "settings/account",
         ),
@@ -2070,34 +2051,10 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
           "settings/ambient",
         ),
         SearchableSetting(
-          "Prefer Extension Audio",
-          "Search extensions before YouTube Music",
-          "Extensions",
-          "settings/extensions",
-        ),
-        SearchableSetting(
-          "High Quality (320kbps) Music",
-          "Visit 320kbps.echomusic.fun for setup guide",
-          "Extensions",
-          "settings/extensions",
-        ),
-        SearchableSetting(
-          "Add Custom Server",
-          "Add a custom extension server",
-          "Extensions",
-          "settings/extensions",
-        ),
-        SearchableSetting(
-          "Add Extension",
-          "Add a new extension",
-          "Extensions",
-          "settings/extensions",
-        ),
-        SearchableSetting(
-          "Extension Sources",
-          "Manage extension sources",
-          "Extensions",
-          "settings/extensions",
+          "Stream Quality Preset",
+          "Lossless, High (320 kbps), Opus, or Best (Auto)",
+          "Audio",
+          "settings/player",
         ),
         SearchableSetting(
           "Blocked Artists",
@@ -2373,50 +2330,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
           "Appearance",
           "settings/appearance/app_icon",
         ),
-        // Cloud & Self-Hosted Media Servers
-        SearchableSetting(
-          "Subsonic / Navidrome",
-          "Connect and sync your self-hosted Navidrome or Subsonic server",
-          "Account",
-          "settings/navidrome_login",
-        ),
-        SearchableSetting(
-          "Jellyfin",
-          "Connect and stream from your self-hosted Jellyfin media server",
-          "Account",
-          "settings/jellyfin_login",
-        ),
-        // Extensions
-        SearchableSetting(
-          "Extensions",
-          "Manage third-party content plugins and addon providers",
-          "Extensions",
-          "settings/extensions",
-        ),
-        SearchableSetting(
-          "Prefer Extension Audio",
-          "Search extensions before YouTube Music",
-          "Extensions",
-          "settings/extensions",
-        ),
-        SearchableSetting(
-          "High Quality (320kbps) Music",
-          "Setup guide for 320kbps high quality extension playback",
-          "Extensions",
-          "settings/extensions",
-        ),
-        SearchableSetting(
-          "Add Custom Server",
-          "Configure a custom addon host repository",
-          "Extensions",
-          "settings/extensions",
-        ),
-        SearchableSetting(
-          "Add Extension",
-          "Install extension via repository URL",
-          "Extensions",
-          "settings/extensions",
-        ),
         // Ambient Mode
         SearchableSetting(
           "Ambient Display Settings",
@@ -2515,12 +2428,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
           "View your personalized music journey and listening story",
           "Listening Summary",
           "wrapped",
-        ),
-        SearchableSetting(
-          stringResource(R.string.recommendation_source_spotify),
-          stringResource(R.string.spotify_recommendation_login_required),
-          "Content",
-          "settings/content",
         ),
         SearchableSetting(
           "Create from Taste",

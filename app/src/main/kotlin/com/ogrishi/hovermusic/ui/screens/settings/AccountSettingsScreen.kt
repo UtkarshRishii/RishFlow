@@ -161,74 +161,9 @@ fun AccountSettingsScreen(
 
       Material3SettingsGroup(
         scrollState = scrollState,
-        title = "YouTube Music",
+        title = "Social & Listening",
         items =
           listOf(
-            Material3SettingsItem(
-              icon =
-                if (isLoggedIn && !accountImageUrl.isNullOrBlank()) null
-                else painterResource(R.drawable.login),
-              title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                  if (isLoggedIn && !accountImageUrl.isNullOrBlank()) {
-                    AsyncImage(
-                      model = accountImageUrl,
-                      contentDescription = null,
-                      contentScale = ContentScale.Crop,
-                      modifier = Modifier.size(40.dp).clip(CircleShape),
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                  }
-                  Text(
-                    text =
-                      if (isLoggedIn) accountName.ifBlank { "YouTube Music Connected" }
-                      else "Connect YouTube Music",
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-                  )
-                }
-              },
-              description =
-                if (!isLoggedIn) {
-                  { Text("Sign in to access your YouTube Music library & playlists") }
-                } else null,
-              trailingContent =
-                if (isLoggedIn) {
-                  {
-                    OutlinedButton(
-                      onClick = { showLogoutDialog = true },
-                      colors =
-                        ButtonDefaults.outlinedButtonColors(
-                          containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                          contentColor = MaterialTheme.colorScheme.onSurface,
-                        ),
-                    ) {
-                      Text(stringResource(R.string.action_logout))
-                    }
-                  }
-                } else null,
-              onClick = { if (!isLoggedIn) navController.navigate("login") },
-            ),
-          ),
-      )
-
-      Spacer(modifier = Modifier.height(16.dp))
-
-      Material3SettingsGroup(
-        scrollState = scrollState,
-        title = stringResource(R.string.integrations),
-        items =
-          listOf(
-            Material3SettingsItem(
-              isHighlighted =
-                (highlightKey == "Spotify" ||
-                  highlightKey == "Integrations" ||
-                  highlightKey == stringResource(R.string.integrations)),
-              icon = painterResource(R.drawable.ic_spotify),
-              title = { Text("Spotify") },
-              description = { Text("Connect Spotify for recommendations and import") },
-              onClick = { navController.navigate("settings/spotify_import") },
-            ),
             Material3SettingsItem(
               isHighlighted = (highlightKey == stringResource(R.string.discord)),
               icon = painterResource(R.drawable.discord),
@@ -240,14 +175,8 @@ fun AccountSettingsScreen(
               isHighlighted = (highlightKey == stringResource(R.string.listen_together)),
               icon = painterResource(R.drawable.group_outlined),
               title = { Text(stringResource(R.string.listen_together)) },
-              description = { Text("Real-time multi-listener rooms with instant playback sync") },
+              description = { Text("Real-time multi-listener & Couples mode rooms with instant sync") },
               onClick = { navController.navigate("listen_together") },
-            ),
-            Material3SettingsItem(
-              icon = painterResource(R.drawable.ic_echo_connect),
-              title = { Text("Hover Connect") },
-              description = { Text("Handoff & control playback across your local devices") },
-              onClick = { navController.navigate("settings/echo_connect") },
             ),
           ),
       )

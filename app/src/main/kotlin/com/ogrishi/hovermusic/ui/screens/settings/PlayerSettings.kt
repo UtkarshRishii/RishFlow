@@ -280,8 +280,8 @@ fun PlayerSettings(
         listOf(
           AudioQuality.LOSSLESS,
           AudioQuality.HIGH,
-          AudioQuality.MEDIUM,
-          AudioQuality.LOW,
+          AudioQuality.OPUS,
+          AudioQuality.AUTO,
         ),
       valueText = { it.label },
       valueDescription = { "${it.detail} (${it.hourly})" },
@@ -299,10 +299,10 @@ fun PlayerSettings(
       current = audioQualityCellular,
       values =
         listOf(
-          AudioQuality.MEDIUM,
-          AudioQuality.LOW,
+          AudioQuality.OPUS,
           AudioQuality.HIGH,
           AudioQuality.LOSSLESS,
+          AudioQuality.AUTO,
         ),
       valueText = { it.label },
       valueDescription = { "${it.detail} (${it.hourly})" },
@@ -556,8 +556,8 @@ fun PlayerSettings(
                 Text(
                   when (downloadQuality) {
                     com.ogrishi.hovermusic.constants.DownloadQuality.YOUTUBE ->
-                      "YouTube Music (AAC/Default)"
-                    else -> "YouTube Music (AAC/Default)"
+                      "Studio AAC / Opus Stream"
+                    else -> "Studio AAC / Opus Stream"
                   },
                 )
               },

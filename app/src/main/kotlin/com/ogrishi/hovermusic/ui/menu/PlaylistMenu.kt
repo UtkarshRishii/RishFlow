@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -402,18 +403,32 @@ fun PlaylistMenu(
               enabled = dbPlaylist?.playlist?.browseId != null || songs.isNotEmpty(),
               onClick = {
                 onDismiss()
-                val intent =
-                  Intent().apply {
-                    action = Intent.ACTION_SEND
-                    type = "text/plain"
-                    putExtra(
-                      Intent.EXTRA_TEXT,
-                      dbPlaylist?.playlist?.browseId?.let {
-                        com.ogrishi.hovermusic.utils.HoverShareLinks.playlistUrl(it)
-                      } ?: songs.joinToString("\n") { it.title },
+                val browseId = dbPlaylist?.playlist?.browseId
+                if (browseId != null) {
+                  val intent =
+                    Intent().apply {
+                      action = Intent.ACTION_SEND
+                      type = "text/plain"
+                      putExtra(
+                        Intent.EXTRA_TEXT,
+                        com.ogrishi.hovermusic.utils.HoverShareLinks.playlistUrl(browseId),
+                      )
+                    }
+                  context.startActivity(Intent.createChooser(intent, null))
+                } else {
+                  val fallbackUrl =
+                    com.ogrishi.hovermusic.utils.HoverShareLinks.compactPlaylistFallbackUrl(
+                      title = playlist.playlist.name,
+                      trackIds = songs.map { it.id },
                     )
-                  }
-                context.startActivity(Intent.createChooser(intent, null))
+                  val intent =
+                    Intent().apply {
+                      action = Intent.ACTION_SEND
+                      type = "text/plain"
+                      putExtra(Intent.EXTRA_TEXT, fallbackUrl)
+                    }
+                  context.startActivity(Intent.createChooser(intent, null))
+                }
               },
             ),
           ),
@@ -791,7 +806,14 @@ fun PlaylistMenu(
                 ),
               )
             }
-            playlist.playlist.shareLink?.let { shareLink ->
+            val browseOrFallback =
+              playlist.playlist.browseId?.let {
+                com.ogrishi.hovermusic.utils.HoverShareLinks.playlistUrl(it)
+              }
+                ?: playlist.playlist.shareLink?.takeIf {
+                  it.contains("hovermusic.space", ignoreCase = true)
+                }
+            browseOrFallback?.let { shareLink ->
               add(
                 Material3MenuItemData(
                   title = { Text(text = stringResource(R.string.share)) },

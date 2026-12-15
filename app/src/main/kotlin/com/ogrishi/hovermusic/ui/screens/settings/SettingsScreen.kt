@@ -120,7 +120,13 @@ fun SettingsScreen(
   val hoverUsername by rememberPreference(HoverAuthPreferences.UsernameKey, "")
   val hoverEmail by rememberPreference(HoverAuthPreferences.EmailKey, "")
   val hoverPhoto by rememberPreference(HoverAuthPreferences.PhotoUrlKey, "")
-  val audioQuality by rememberEnumPreference(AudioQualityKey, defaultValue = AudioQuality.OPUS)
+  var audioQuality by rememberEnumPreference(AudioQualityKey, defaultValue = AudioQuality.AUTO)
+  var audioQualityWifi by
+    rememberEnumPreference(
+      com.ogrishi.hovermusic.constants.AudioQualityWifiKey,
+      defaultValue = AudioQuality.LOSSLESS,
+    )
+  var showQualityDropdown by remember { mutableStateOf(false) }
 
   var searchQuery by rememberSaveable { mutableStateOf("") }
   var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.ALL) }
@@ -168,7 +174,7 @@ fun SettingsScreen(
         ),
       )
     }
-    if (matches(accountText, accountDesc, "google", "email", "otp", "youtube", "account")) {
+    if (matches(accountText, accountDesc, "google", "email", "otp", "account", "profile")) {
       add(
         Material3SettingsItem(
           isHighlighted = (highlightKey == accountText),
@@ -177,18 +183,6 @@ fun SettingsScreen(
           title = { Text(accountText) },
           description = { Text(accountDesc) },
           onClick = { navController.navigate("settings/account") },
-        ),
-      )
-    }
-    if (matches("hover connect", "echo connect", "sync", "desktop", "pair")) {
-      add(
-        Material3SettingsItem(
-          isHighlighted = (highlightKey == "Hover Connect" || highlightKey == "Echo Connect"),
-          icon = painterResource(R.drawable.ic_echo_connect),
-          iconBadgeColor = IosBlue,
-          title = { Text("Hover Connect") },
-          description = { Text("Pair devices & handoff playback") },
-          onClick = { navController.navigate("settings/echo_connect") },
         ),
       )
     }
@@ -264,14 +258,63 @@ fun SettingsScreen(
         ),
       )
     }
-    if (matches("extensions", "audio sources", "monochrome", "jiosaavn", "flac", "lossless")) {
+    if (matches("audio quality", "lossless", "high", "opus", "best", "bitrate", "codec", "quality")) {
       add(
         Material3SettingsItem(
-          icon = painterResource(R.drawable.extension),
+          icon = painterResource(R.drawable.ic_hq),
           iconBadgeColor = IosGreen,
-          title = { Text("Extensions & Audio Sources") },
-          description = { Text("FLAC addons, Monochrome & JioSaavn") },
-          onClick = { navController.navigate("settings/extensions") },
+          title = { Text("Stream Quality Preset") },
+          description = { Text("${audioQuality.label} • ${audioQuality.detail}") },
+          trailingContent = {
+            Box {
+              Text(
+                text = audioQuality.label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = AppleCrimson,
+              )
+              androidx.compose.material3.DropdownMenu(
+                expanded = showQualityDropdown,
+                onDismissRequest = { showQualityDropdown = false },
+              ) {
+                listOf(
+                    AudioQuality.LOSSLESS,
+                    AudioQuality.HIGH,
+                    AudioQuality.OPUS,
+                    AudioQuality.AUTO,
+                  )
+                  .forEach { preset ->
+                    androidx.compose.material3.DropdownMenuItem(
+                      text = {
+                        Column {
+                          Text(preset.label, fontWeight = FontWeight.SemiBold)
+                          Text(
+                            preset.detail,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                          )
+                        }
+                      },
+                      trailingIcon = {
+                        if (audioQuality == preset) {
+                          Icon(
+                            painter = painterResource(R.drawable.check),
+                            contentDescription = null,
+                            tint = AppleCrimson,
+                          )
+                        }
+                      },
+                      onClick = {
+                        audioQuality = preset
+                        audioQualityWifi = preset
+                        showQualityDropdown = false
+                      },
+                    )
+                  }
+              }
+            }
+          },
+          onClick = { showQualityDropdown = true },
         ),
       )
     }

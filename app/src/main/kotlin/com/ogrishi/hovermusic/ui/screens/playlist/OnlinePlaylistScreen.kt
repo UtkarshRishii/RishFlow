@@ -1,5 +1,9 @@
 package com.ogrishi.hovermusic.ui.screens.playlist
 
+import androidx.compose.ui.graphics.Color
+
+import com.ogrishi.hovermusic.ui.component.hoverFrostedGlass
+
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -942,17 +946,18 @@ private fun OnlinePlaylistHeader(
 
         Surface(
           onClick = {
+            val hoverLink = com.ogrishi.hovermusic.utils.HoverShareLinks.playlistUrl(playlist.id)
             val intent =
               Intent().apply {
                 action = Intent.ACTION_SEND
                 type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, playlist.shareLink)
+                putExtra(Intent.EXTRA_TEXT, hoverLink)
               }
             context.startActivity(Intent.createChooser(intent, null))
           },
           shape = CircleShape,
-          color = MaterialTheme.colorScheme.surfaceVariant,
-          modifier = Modifier.size(48.dp),
+          color = Color.Transparent,
+          modifier = Modifier.size(48.dp).hoverFrostedGlass(shape = CircleShape, elevated = true),
         ) {
           Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
             Icon(

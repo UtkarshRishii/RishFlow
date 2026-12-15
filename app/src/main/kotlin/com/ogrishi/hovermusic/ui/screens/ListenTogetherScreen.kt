@@ -94,6 +94,8 @@ import com.ogrishi.hovermusic.LocalListenTogetherManager
 import com.ogrishi.hovermusic.LocalPlayerAwareWindowInsets
 import com.ogrishi.hovermusic.LocalPlayerConnection
 import com.ogrishi.hovermusic.R
+import com.ogrishi.hovermusic.ui.component.HoverLiquidProgressRing
+import com.ogrishi.hovermusic.ui.component.hoverFrostedGlass
 import com.ogrishi.hovermusic.constants.AppBarHeight
 import com.ogrishi.hovermusic.constants.ListenTogetherAutoApprovalKey
 import com.ogrishi.hovermusic.constants.ListenTogetherInTopBarKey
@@ -133,6 +135,7 @@ fun ListenTogetherScreen(navController: NavController, showTopBar: Boolean = fal
   val pendingJoinRequests by listenTogetherManager.pendingJoinRequests.collectAsState()
   val pendingSuggestions by listenTogetherManager.pendingSuggestions.collectAsState()
   val chatMessages by listenTogetherManager.chatMessages.collectAsState()
+  val coupleState by listenTogetherManager.coupleState.collectAsState()
   val roomVolume by listenTogetherManager.roomVolume.collectAsState()
   val rttMs by listenTogetherManager.rtt.collectAsState()
   val playerConnection = LocalPlayerConnection.current
@@ -254,7 +257,7 @@ fun ListenTogetherScreen(navController: NavController, showTopBar: Boolean = fal
         start = 16.dp,
         end = 16.dp,
         top = windowInsets.asPaddingValues().calculateTopPadding() + 16.dp,
-        bottom = windowInsets.asPaddingValues().calculateBottomPadding() + 16.dp + AppBarHeight,
+        bottom = windowInsets.asPaddingValues().calculateBottomPadding() + 56.dp + AppBarHeight,
       ),
     verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
@@ -309,6 +312,18 @@ fun ListenTogetherScreen(navController: NavController, showTopBar: Boolean = fal
               listenTogetherManager.sendChatMessage(emoji)
             },
             onOpenChat = { navController.navigate("listen_together/chat") },
+          )
+        }
+
+        item {
+          HoverDuoSanctuaryCard(
+            coupleState = coupleState,
+            listenerCount = connectedUsers.size,
+            currentTrackTitle = room.currentTrack?.title,
+            onToggleCoupleMode = { listenTogetherManager.toggleCoupleMode(it) },
+            onSendHeartbeat = { listenTogetherManager.sendCoupleHeartbeat() },
+            onSelectMood = { listenTogetherManager.sendCoupleMood(it) },
+            onSendDedication = { listenTogetherManager.sendCoupleDedication(it) },
           )
         }
 
@@ -469,10 +484,10 @@ fun ListenTogetherScreen(navController: NavController, showTopBar: Boolean = fal
     if (!isInRoom) {
       item {
         Card(
-          modifier = Modifier.fillMaxWidth(),
+          modifier =
+            Modifier.fillMaxWidth().hoverFrostedGlass(shape = RoundedCornerShape(24.dp), elevated = true),
           shape = RoundedCornerShape(24.dp),
-          colors =
-            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+          colors = CardDefaults.cardColors(containerColor = Color.Transparent),
           elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
           Column(
@@ -527,11 +542,9 @@ fun ListenTogetherScreen(navController: NavController, showTopBar: Boolean = fal
             Text(stringResource(R.string.disconnect))
           }
         } else {
-          CircularProgressIndicator(
-            modifier = Modifier.padding(end = 16.dp).size(20.dp),
-            strokeWidth = 2.dp,
-            color = MaterialTheme.colorScheme.onSurface,
-          )
+          Box(modifier = Modifier.padding(end = 16.dp)) {
+            HoverLiquidProgressRing(size = 22.dp, strokeWidth = 2.5.dp)
+          }
         }
       },
     )
@@ -594,12 +607,13 @@ private fun ConnectionStatusCard(
   Card(
     modifier =
       Modifier.fillMaxWidth()
+        .hoverFrostedGlass(shape = RoundedCornerShape(24.dp), elevated = true)
         .animateContentSize(
           animationSpec =
             spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
         ),
     shape = RoundedCornerShape(24.dp),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
   ) {
     Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1231,9 +1245,9 @@ private fun ConnectedUsersSection(
   onUserClick: (String, String) -> Unit,
 ) {
   Card(
-    modifier = Modifier.fillMaxWidth(),
+    modifier = Modifier.fillMaxWidth().hoverFrostedGlass(shape = RoundedCornerShape(24.dp), elevated = true),
     shape = RoundedCornerShape(24.dp),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
   ) {
     Column(modifier = Modifier.padding(16.dp)) {
@@ -1356,9 +1370,9 @@ private fun PendingJoinRequestsSection(
   onReject: (String) -> Unit,
 ) {
   Card(
-    modifier = Modifier.fillMaxWidth(),
+    modifier = Modifier.fillMaxWidth().hoverFrostedGlass(shape = RoundedCornerShape(24.dp), elevated = true),
     shape = RoundedCornerShape(24.dp),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
   ) {
     Column(modifier = Modifier.padding(16.dp)) {
@@ -1425,9 +1439,9 @@ private fun PendingSuggestionsSection(
   onReject: (String) -> Unit,
 ) {
   Card(
-    modifier = Modifier.fillMaxWidth(),
+    modifier = Modifier.fillMaxWidth().hoverFrostedGlass(shape = RoundedCornerShape(24.dp), elevated = true),
     shape = RoundedCornerShape(24.dp),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
   ) {
     Column(modifier = Modifier.padding(16.dp)) {
@@ -1524,9 +1538,9 @@ private fun JoinCreateRoomSection(
   }
 
   Card(
-    modifier = Modifier.fillMaxWidth(),
+    modifier = Modifier.fillMaxWidth().hoverFrostedGlass(shape = RoundedCornerShape(24.dp), elevated = true),
     shape = RoundedCornerShape(24.dp),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
   ) {
     Column(
@@ -1678,11 +1692,7 @@ private fun JoinCreateRoomSection(
             horizontalArrangement = Arrangement.Center,
             modifier = Modifier.fillMaxWidth().padding(16.dp),
           ) {
-            CircularProgressIndicator(
-              modifier = Modifier.size(20.dp),
-              strokeWidth = 2.dp,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
+            HoverLiquidProgressRing(size = 22.dp, strokeWidth = 2.5.dp)
             Spacer(modifier = Modifier.width(12.dp))
             Text(
               text = waitingForApprovalText,

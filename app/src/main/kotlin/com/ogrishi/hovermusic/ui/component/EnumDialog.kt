@@ -58,14 +58,18 @@ fun <T> EnumDialog(
             )
           else -> RoundedCornerShape(4.dp)
         }
+      val isSelected = value == current
       Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
           Modifier.fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .padding(bottom = 2.dp)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .padding(bottom = 4.dp)
+            .hoverGlassChip(
+              selected = isSelected,
+              accentTint = androidx.compose.ui.graphics.Color(0xFFFA2D48),
+              shape = shape,
+            )
             .clickable { onSelect(value) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
       ) {

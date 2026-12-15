@@ -105,6 +105,8 @@ import com.ogrishi.hovermusic.LocalDatabase
 import com.ogrishi.hovermusic.LocalPlayerAwareWindowInsets
 import com.ogrishi.hovermusic.LocalPlayerConnection
 import com.ogrishi.hovermusic.R
+import com.ogrishi.hovermusic.ui.component.hoverFrostedGlass
+import com.ogrishi.hovermusic.ui.component.hoverGlassChip
 import com.ogrishi.hovermusic.constants.GridItemSize
 import com.ogrishi.hovermusic.constants.GridItemsSizeKey
 import com.ogrishi.hovermusic.constants.GridThumbnailHeight
@@ -228,8 +230,8 @@ fun CommunityPlaylistCard(
   val isBookmarked = dbPlaylist?.playlist?.bookmarkedAt != null
 
   Card(
-    modifier = modifier.width(320.dp).height(420.dp),
-    colors = CardDefaults.cardColors(containerColor = containerColor),
+    modifier = modifier.width(320.dp).height(420.dp).hoverFrostedGlass(shape = RoundedCornerShape(28.dp), elevated = true),
+    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     shape = RoundedCornerShape(28.dp),
     onClick = onClick,
   ) {
@@ -856,17 +858,24 @@ fun HomeScreen(
               Box(
                 contentAlignment = Alignment.Center,
                 modifier =
-                  Modifier.size(32.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                  Modifier.size(36.dp)
+                    .hoverGlassChip(
+                      selected = isRandomizing,
+                      accentTint = Color(0xFFFA2D48),
+                      shape = CircleShape,
+                    )
                     .clickable(enabled = !isRandomizing, onClick = surpriseMe),
               ) {
                 if (isRandomizing) {
-                  CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                  com.ogrishi.hovermusic.ui.component.HoverLiquidProgressRing(
+                    size = 20.dp,
+                    strokeWidth = 2.2.dp,
+                  )
                 } else {
                   Icon(
                     painter = painterResource(R.drawable.shuffle),
                     contentDescription = stringResource(R.string.home_surprise_me),
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(18.dp),
                   )
                 }

@@ -158,6 +158,8 @@ constructor(
 
   private val _chatMessages = MutableStateFlow<List<ChatMessagePayload>>(emptyList())
   val chatMessages = _chatMessages
+  private val _coupleState = MutableStateFlow(HoverCoupleState())
+  val coupleState = _coupleState
   private val seenSupabaseChatKeys = mutableSetOf<String>()
 
   private val playerListener =
@@ -233,6 +235,8 @@ constructor(
           if (trackId == lastSyncedTrackId) return
 
           lastSyncedTrackId = trackId
+          _coupleState.value =
+            _coupleState.value.copy(syncedTracksCount = _coupleState.value.syncedTracksCount + 1)
 
           lastSyncedIsPlaying = false
 
@@ -777,6 +781,7 @@ constructor(
     supabaseRepository.unsubscribeRoomChat()
     seenSupabaseChatKeys.clear()
     _chatMessages.value = emptyList()
+    _coupleState.value = HoverCoupleState()
   }
 
   private fun updateGuestMuteState() {
@@ -1875,6 +1880,19 @@ constructor(
   }
 
   private fun mergeIncomingChatMessage(incoming: ChatMessagePayload, supabaseKey: String?) {
+    if (ListenTogetherCoupleProtocol.isControlMessage(incoming.message)) {
+      _coupleState.value =
+        ListenTogetherCoupleProtocol.apply(
+          current = _coupleState.value,
+          senderUsername = incoming.username,
+          rawMessage = incoming.message,
+          timestampMs = incoming.timestamp,
+        )
+      if (!supabaseKey.isNullOrBlank()) {
+        seenSupabaseChatKeys.add("id:$supabaseKey")
+      }
+      return
+    }
     val currentList = _chatMessages.value.toMutableList()
     val optimisticIndex =
       currentList.indexOfLast { existing ->
@@ -1894,9 +1912,29 @@ constructor(
     }
   }
 
+  fun toggleCoupleMode(enabled: Boolean) {
+    sendChatMessage(ListenTogetherCoupleProtocol.encodeToggle(enabled))
+  }
+
+  fun sendCoupleHeartbeat() {
+    sendChatMessage(ListenTogetherCoupleProtocol.encodeHeartbeat())
+  }
+
+  fun sendCoupleMood(mood: HoverCoupleMood) {
+    sendChatMessage(ListenTogetherCoupleProtocol.encodeMood(mood))
+  }
+
+  fun sendCoupleDedication(note: String) {
+    val cleanNote = note.trim()
+    if (cleanNote.isNotEmpty()) {
+      sendChatMessage(ListenTogetherCoupleProtocol.encodeNote(cleanNote))
+    }
+  }
+
   fun sendChatMessage(message: String, replyTo: RepliedMessage? = null) {
     val cleanMsg = message.trim()
     if (cleanMsg.isBlank()) return
+    val isCoupleControl = ListenTogetherCoupleProtocol.isControlMessage(cleanMsg)
     val roomCode = roomState.value?.roomCode.orEmpty()
     val relaySent = client.sendChatMessage(cleanMsg, replyTo)
     val authProfile = (hoverAuthRepository.sessionState.value as? HoverAuthSessionState.Authenticated)?.profile
@@ -1909,7 +1947,15 @@ constructor(
     val avatarUrl = authProfile?.photoUrl.orEmpty()
     val clientMsgId = UUID.randomUUID().toString()
 
-    if (relaySent || roomCode.isNotBlank()) {
+    if (isCoupleControl) {
+      _coupleState.value =
+        ListenTogetherCoupleProtocol.apply(
+          current = _coupleState.value,
+          senderUsername = uname,
+          rawMessage = cleanMsg,
+          timestampMs = System.currentTimeMillis(),
+        )
+    } else if (relaySent || roomCode.isNotBlank()) {
       val optimistic =
         ChatMessagePayload(
           userId = uid,

@@ -1016,55 +1016,14 @@ fun BottomSheetPlayer(
 
   var sleepTimerValue by remember { mutableFloatStateOf(30f) }
   if (showSleepTimerDialog) {
-    AlertDialog(
-      properties = DialogProperties(usePlatformDefaultWidth = false),
-      onDismissRequest = { showSleepTimerDialog = false },
-      icon = { Icon(painter = painterResource(R.drawable.bedtime), contentDescription = null) },
-      title = { Text(stringResource(R.string.sleep_timer)) },
-      confirmButton = {
-        TextButton(
-          onClick = {
-            showSleepTimerDialog = false
-            playerConnection.service.sleepTimer.start(sleepTimerValue.roundToInt())
-          },
-        ) {
-          Text(stringResource(android.R.string.ok))
-        }
+    com.ogrishi.hovermusic.ui.component.HoverSleepTimerDialog(
+      initialMinutes = sleepTimerValue,
+      onStartMinutes = { mins ->
+        sleepTimerValue = mins.toFloat()
+        playerConnection.service.sleepTimer.start(mins)
       },
-      dismissButton = {
-        TextButton(onClick = { showSleepTimerDialog = false }) {
-          Text(stringResource(android.R.string.cancel))
-        }
-      },
-      text = {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Text(
-            text =
-              pluralStringResource(
-                R.plurals.minute,
-                sleepTimerValue.roundToInt(),
-                sleepTimerValue.roundToInt(),
-              ),
-            style = MaterialTheme.typography.bodyLarge,
-          )
-
-          Slider(
-            value = sleepTimerValue,
-            onValueChange = { sleepTimerValue = it },
-            valueRange = 5f..120f,
-            steps = (120 - 5) / 5 - 1,
-          )
-
-          OutlinedIconButton(
-            onClick = {
-              showSleepTimerDialog = false
-              playerConnection.service.sleepTimer.start(-1)
-            },
-          ) {
-            Text(stringResource(R.string.end_of_song))
-          }
-        }
-      },
+      onEndOfTrack = { playerConnection.service.sleepTimer.start(-1) },
+      onDismiss = { showSleepTimerDialog = false },
     )
   }
 

@@ -2532,17 +2532,22 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     // The queue's own songs are on their way: a radio of the started song must not get in first.
     val pendingGeneration = queueGeneration
     pendingStatusGeneration = if (queue.preloadItem != null) pendingGeneration else -1L
+    val allowedToPlay =
+      if (!playWhenReady) true
+      else dailyPlaybackLimitManager.canStartPlaybackSync(queue.preloadItem?.id)
+    val effectivePlayWhenReady = playWhenReady && allowedToPlay
+
     if (queue.preloadItem != null) {
       player.setMediaItem(queue.preloadItem!!.toMediaItem())
       player.prepare()
-      if (player.playWhenReady) {
+      if (effectivePlayWhenReady && player.playWhenReady) {
         player.play()
       }
-      player.playWhenReady = playWhenReady
+      player.playWhenReady = effectivePlayWhenReady
     }
     return scope.launch(SilentHandler) {
       try {
-        loadInitialStatus(queue, playWhenReady, restoredShuffledIndices)
+        loadInitialStatus(queue, effectivePlayWhenReady, restoredShuffledIndices)
       } finally {
         if (queueGeneration == pendingGeneration && queueStatusPending) {
           pendingStatusGeneration = -1L
@@ -3512,6 +3517,21 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     mediaItem: MediaItem?,
     reason: Int,
   ) {
+    if (!dailyPlaybackLimitManager.canStartPlaybackSync(mediaItem?.mediaId)) {
+      player.playWhenReady = false
+      player.pause()
+      updateWidgetUI(false)
+    } else if (mediaItem != null && player.playWhenReady) {
+      val transitionId = mediaItem.mediaId
+      scope.launch {
+        val allowed = dailyPlaybackLimitManager.tryAcquirePlaybackSlot(transitionId)
+        if (!allowed && ::player.isInitialized && player.currentMediaItem?.mediaId == transitionId) {
+          player.playWhenReady = false
+          player.pause()
+          updateWidgetUI(false)
+        }
+      }
+    }
     // Our own Next/Previous skips (runWithSkipFade) handle their fade themselves.
     if (!inOwnSkip) {
       val skipPending = pendingSkip != null && skipFadeJob?.isActive == true
@@ -3942,6 +3962,13 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     if (!playWhenReady) {
       savePodcastPosition()
       reportEpisodeProgress(paused = true)
+    }
+
+    if (playWhenReady && !dailyPlaybackLimitManager.canStartPlaybackSync(player.currentMediaItem?.mediaId)) {
+      player.playWhenReady = false
+      player.pause()
+      updateWidgetUI(false)
+      return
     }
 
     if (playWhenReady && castConnectionHandler?.isCasting?.value == true) {

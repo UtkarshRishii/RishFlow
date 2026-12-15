@@ -212,3 +212,42 @@ data class DismissBroadcastRequest(
   @SerialName("p_device_id") val deviceId: String,
   @SerialName("p_user_id") val userId: String? = null,
 )
+
+@Serializable
+data class SharedPlaylistTrackDto(
+  val id: String,
+  val title: String,
+  val artist: String = "",
+  val durationSec: Int = 0,
+  val thumbnailUrl: String? = null,
+)
+
+@Serializable
+data class CreateSharedPlaylistRequest(
+  @SerialName("p_share_id") val shareId: String,
+  @SerialName("p_title") val title: String,
+  @SerialName("p_creator_name") val creatorName: String = "Hover Listener",
+  @SerialName("p_creator_user_id") val creatorUserId: String? = null,
+  @SerialName("p_tracks") val tracks: List<SharedPlaylistTrackDto>,
+)
+
+@Serializable
+data class SharedPlaylistDto(
+  @SerialName("share_id") val shareId: String = "",
+  val title: String = "Hover Playlist",
+  @SerialName("creator_name") val creatorName: String = "Hover Listener",
+  val tracks: List<SharedPlaylistTrackDto> = emptyList(),
+  @SerialName("created_at") val createdAt: String = "",
+)
+
+@Serializable
+data class GetSharedPlaylistRequest(
+  @SerialName("p_share_id") val shareId: String,
+)
+
+@Serializable
+data class SyncDailyPlaybackRequest(
+  @SerialName("p_user_key") val userKey: String,
+  @SerialName("p_day_iso") val dayIso: String,
+  @SerialName("p_song_ids") val songIds: List<String>,
+)

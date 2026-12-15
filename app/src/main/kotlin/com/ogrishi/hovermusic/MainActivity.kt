@@ -1524,6 +1524,13 @@ class MainActivity : ComponentActivity() {
                   currentRoute != "wrapped"
               ) {
                 Box {
+                  if (!playerBottomSheetState.isExpanded) {
+                    com.ogrishi.hovermusic.ui.component.HoverBottomBlackFadeOverlay(
+                      modifier = Modifier.align(Alignment.BottomCenter),
+                      height = bottomInset + 118.dp,
+                      fadeColor = if (pureBlack || isSystemInDarkTheme()) Color.Black else MaterialTheme.colorScheme.background,
+                    )
+                  }
                   BottomSheetPlayer(
                     state = playerBottomSheetState,
                     navController = navController,
@@ -2139,6 +2146,14 @@ class MainActivity : ComponentActivity() {
             )
           }
 
+          var showAnimatedSplash by rememberSaveable { mutableStateOf(true) }
+          if (showAnimatedSplash) {
+            com.ogrishi.hovermusic.ui.component.HoverSplashVeil(
+              visible = showAnimatedSplash,
+              onFinished = { showAnimatedSplash = false },
+            )
+          }
+
           var showPartyBomb by remember {
             val today = java.time.LocalDate.now()
             mutableStateOf(today.month == java.time.Month.OCTOBER && today.dayOfMonth == 14)
@@ -2236,8 +2251,108 @@ class MainActivity : ComponentActivity() {
 
     when (routeSegment) {
       "playlist" -> {
+        val sharedId = uri.getQueryParameter("shared")?.trim()?.takeIf { it.isNotBlank() }
+        val encodedIds = uri.getQueryParameter("ids")?.trim()?.takeIf { it.isNotBlank() }
         val playlistId = validOnlinePlaylistId(uri.getQueryParameter("list"))
-        if (playlistId == null) {
+        if (sharedId != null) {
+          coroutineScope.launch(Dispatchers.IO) {
+            val shared = supabaseRepository.fetchSharedPlaylist(sharedId).getOrNull()
+            if (shared != null && shared.tracks.isNotEmpty()) {
+              val localId = "SP_${shared.shareId.take(12)}"
+              val playlistEntity =
+                com.ogrishi.hovermusic.db.entities.PlaylistEntity(
+                  id = localId,
+                  name = shared.title,
+                  isLocal = true,
+                  isEditable = true,
+                )
+              val trackMetaList =
+                shared.tracks.map { t ->
+                  com.ogrishi.hovermusic.models.MediaMetadata(
+                    id = t.id,
+                    title = t.title,
+                    artists =
+                      listOf(
+                        com.ogrishi.hovermusic.models.MediaMetadata.Artist(
+                          id = null,
+                          name = t.artist.ifBlank { "Hover Artist" },
+                        ),
+                      ),
+                    duration = t.durationSec,
+                    thumbnailUrl = t.thumbnailUrl,
+                  )
+                }
+              database.transaction {
+                insert(playlistEntity)
+                clearPlaylist(localId)
+                trackMetaList.forEach(::insert)
+                trackMetaList.forEachIndexed { pos, meta ->
+                  insert(
+                    com.ogrishi.hovermusic.db.entities.PlaylistSongMap(
+                      songId = meta.id,
+                      playlistId = localId,
+                      position = pos,
+                    ),
+                  )
+                }
+              }
+              withContext(Dispatchers.Main) {
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    "Opened shared playlist: ${shared.title}",
+                    android.widget.Toast.LENGTH_SHORT,
+                  )
+                  .show()
+                navController.navigate("local_playlist/$localId")
+              }
+            } else {
+              withContext(Dispatchers.Main) {
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    "Shared playlist not found.",
+                    android.widget.Toast.LENGTH_SHORT,
+                  )
+                  .show()
+              }
+            }
+          }
+        } else if (encodedIds != null) {
+          val trackIds = encodedIds.split(',').map { it.trim() }.filter { it.isNotBlank() }.take(40)
+          val sharedTitle = uri.getQueryParameter("title")?.takeIf { it.isNotBlank() } ?: "Shared Playlist"
+          if (trackIds.isNotEmpty()) {
+            coroutineScope.launch(Dispatchers.IO) {
+              YouTube.queue(trackIds, null)
+                .onSuccess { items ->
+                  val localId = "SP_${Math.abs(encodedIds.hashCode()).toString(36)}"
+                  val entity =
+                    com.ogrishi.hovermusic.db.entities.PlaylistEntity(
+                      id = localId,
+                      name = sharedTitle,
+                      isLocal = true,
+                    )
+                  val metas = items.map { it.toMediaMetadata() }
+                  database.transaction {
+                    insert(entity)
+                    clearPlaylist(localId)
+                    metas.forEach(::insert)
+                    metas.forEachIndexed { pos, meta ->
+                      insert(
+                        com.ogrishi.hovermusic.db.entities.PlaylistSongMap(
+                          songId = meta.id,
+                          playlistId = localId,
+                          position = pos,
+                        ),
+                      )
+                    }
+                  }
+                  withContext(Dispatchers.Main) {
+                    navController.navigate("local_playlist/$localId")
+                  }
+                }
+                .onFailure { reportException(it) }
+            }
+          }
+        } else if (playlistId == null) {
           android.widget.Toast.makeText(
               this,
               R.string.invalid_playlist_url,

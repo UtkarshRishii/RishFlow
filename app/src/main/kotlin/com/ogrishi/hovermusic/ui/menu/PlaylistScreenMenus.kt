@@ -7,6 +7,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -16,8 +18,69 @@ import com.ogrishi.hovermusic.LocalListenTogetherManager
 import com.ogrishi.hovermusic.R
 import com.ogrishi.hovermusic.db.entities.Playlist
 import com.ogrishi.hovermusic.db.entities.PlaylistSong
+import com.ogrishi.hovermusic.supabase.SharedPlaylistTrackDto
+import com.ogrishi.hovermusic.supabase.SupabaseEntryPoint
 import com.ogrishi.hovermusic.ui.component.Material3MenuGroup
 import com.ogrishi.hovermusic.ui.component.Material3MenuItemData
+import com.ogrishi.hovermusic.utils.HoverShareLinks
+import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.launch
+
+suspend fun shareHoverLocalPlaylist(
+  context: Context,
+  playlist: Playlist,
+  songs: List<PlaylistSong>,
+) {
+  val isYouTubePlaylist = playlist.playlist.browseId != null
+  if (isYouTubePlaylist) {
+    val shareText = HoverShareLinks.playlistUrl(playlist.playlist.browseId ?: "")
+    val sendIntent =
+      Intent().apply {
+        action = Intent.ACTION_SEND
+        putExtra(Intent.EXTRA_TEXT, shareText)
+        type = "text/plain"
+      }
+    context.startActivity(Intent.createChooser(sendIntent, null))
+    return
+  }
+
+  val supabaseRepository =
+    EntryPointAccessors.fromApplication(
+      context.applicationContext,
+      SupabaseEntryPoint::class.java,
+    ).supabaseRepository()
+  val mappedTracks =
+    songs.map { ps ->
+      SharedPlaylistTrackDto(
+        id = ps.song.song.id,
+        title = ps.song.song.title,
+        artist = ps.song.artists.joinToString(", ") { it.name },
+        durationSec = ps.song.song.duration,
+        thumbnailUrl = ps.song.song.thumbnailUrl,
+      )
+    }
+  val shareLink =
+    supabaseRepository
+      .publishSharedPlaylist(
+        title = playlist.playlist.name,
+        creatorName = "Hover Listener",
+        creatorUserId = null,
+        tracks = mappedTracks,
+      )
+      .getOrElse {
+        HoverShareLinks.compactPlaylistFallbackUrl(
+          title = playlist.playlist.name,
+          trackIds = mappedTracks.map { it.id },
+        )
+      }
+  val sendIntent =
+    Intent().apply {
+      action = Intent.ACTION_SEND
+      putExtra(Intent.EXTRA_TEXT, shareLink)
+      type = "text/plain"
+    }
+  context.startActivity(Intent.createChooser(sendIntent, null))
+}
 
 @Composable
 fun LocalPlaylistMenu(
@@ -36,6 +99,7 @@ fun LocalPlaylistMenu(
 ) {
   val listenTogetherManager = LocalListenTogetherManager.current
   val isGuest = listenTogetherManager?.isGuestPlaybackRestricted == true
+  val shareScope = rememberCoroutineScope()
 
   val downloadMenuItem =
     when (downloadState) {
@@ -160,21 +224,10 @@ fun LocalPlaylistMenu(
         description = { Text(stringResource(R.string.share_playlist_desc)) },
         icon = { Icon(painter = painterResource(R.drawable.share), contentDescription = null) },
         onClick = {
-          val shareText =
-            if (isYouTubePlaylist) {
-              com.ogrishi.hovermusic.utils.HoverShareLinks.playlistUrl(playlist.playlist.browseId ?: "")
-            } else {
-              songs.joinToString("\n") { it.song.song.title }
-            }
-          val sendIntent: Intent =
-            Intent().apply {
-              action = Intent.ACTION_SEND
-              putExtra(Intent.EXTRA_TEXT, shareText)
-              type = "text/plain"
-            }
-          val shareIntent = Intent.createChooser(sendIntent, null)
-          context.startActivity(shareIntent)
           onDismiss()
+          shareScope.launch {
+            shareHoverLocalPlaylist(context = context, playlist = playlist, songs = songs)
+          }
         },
       ),
     )

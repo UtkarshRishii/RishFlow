@@ -121,8 +121,8 @@ fun ExtensionSettingsScreen(
       items =
         listOf(
           Material3SettingsItem(
-            title = { Text("Prefer Extension Audio") },
-            description = { Text("Search extensions before YouTube Music") },
+            title = { Text("Prefer High-Bitrate Stream Engine") },
+            description = { Text("Prioritize lossless & studio quality streams automatically") },
             icon = painterResource(R.drawable.extension),
             trailingContent = {
               Switch(
@@ -132,24 +132,6 @@ fun ExtensionSettingsScreen(
               )
             },
             onClick = { onPreferExtensionAudioChange(!preferExtensionAudio) },
-          ),
-          Material3SettingsItem(
-            title = { Text("High Quality (320kbps) Music") },
-            description = { Text("Visit 320kbps.echomusic.fun for setup guide") },
-            icon = painterResource(R.drawable.ic_hq),
-            trailingContent = {
-              Icon(
-                painter = painterResource(R.drawable.navigate_next),
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            },
-            onClick = {
-              try {
-                uriHandler.openUri("https://320kbps.echomusic.fun/")
-              } catch (_: Exception) {}
-            },
           ),
         ),
     )

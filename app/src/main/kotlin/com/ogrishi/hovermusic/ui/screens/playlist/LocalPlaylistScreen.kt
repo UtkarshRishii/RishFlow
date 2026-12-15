@@ -1,5 +1,12 @@
 package com.ogrishi.hovermusic.ui.screens.playlist
 
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.launch
+
+import com.ogrishi.hovermusic.ui.component.hoverFrostedGlass
+import com.ogrishi.hovermusic.ui.component.hoverGlassChip
+import com.ogrishi.hovermusic.ui.menu.shareHoverLocalPlaylist
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -1382,15 +1389,36 @@ fun LocalPlaylistHeader(
           }
         },
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.size(48.dp),
+        color = Color.Transparent,
+        modifier = Modifier.size(48.dp).hoverFrostedGlass(shape = CircleShape, elevated = true),
       ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
           Icon(
             painter = painterResource(R.drawable.more_vert),
             contentDescription = null,
             modifier = Modifier.size(20.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = MaterialTheme.colorScheme.onSurface,
+          )
+        }
+      }
+
+      val headerShareScope = rememberCoroutineScope()
+      Surface(
+        onClick = {
+          headerShareScope.launch {
+            shareHoverLocalPlaylist(context = context, playlist = playlist, songs = songs)
+          }
+        },
+        shape = CircleShape,
+        color = Color.Transparent,
+        modifier = Modifier.size(48.dp).hoverFrostedGlass(shape = CircleShape, elevated = true),
+      ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+          Icon(
+            painter = painterResource(R.drawable.share),
+            contentDescription = stringResource(R.string.share),
+            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurface,
           )
         }
       }
@@ -1433,9 +1461,9 @@ fun LocalPlaylistHeader(
 @Composable
 private fun MetadataChip(icon: Int, text: String, modifier: Modifier = Modifier) {
   Surface(
-    modifier = modifier,
+    modifier = modifier.hoverGlassChip(selected = false),
     shape = RoundedCornerShape(20.dp),
-    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+    color = Color.Transparent,
   ) {
     Row(
       modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),

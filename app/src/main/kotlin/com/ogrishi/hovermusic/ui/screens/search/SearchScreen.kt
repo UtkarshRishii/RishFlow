@@ -1,5 +1,7 @@
 package com.ogrishi.hovermusic.ui.screens.search
 
+import com.ogrishi.hovermusic.ui.component.hoverFrostedGlass
+
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -106,7 +108,7 @@ data class AppleMusicCategory(
 private val APPLE_MUSIC_CATEGORIES =
   listOf(
     AppleMusicCategory(
-      title = "Apple Music Live",
+      title = "Hover Live",
       searchQuery = "Live Concert Music",
       startColor = Color(0xFF1E2124),
       endColor = Color(0xFF0F1012),
@@ -453,11 +455,7 @@ fun SearchScreen(
               .padding(horizontal = 16.dp)
               .padding(top = if (searchActive) 10.dp else 0.dp, bottom = 12.dp)
               .height(56.dp)
-              .clip(CircleShape)
-              .background(
-                if (pureBlack) Color.White.copy(alpha = 0.12f)
-                else MaterialTheme.colorScheme.surfaceContainerHigh,
-              )
+              .hoverFrostedGlass(shape = CircleShape, elevated = true)
               .clickable {
                 if (!searchActive) {
                   searchActive = true
@@ -653,8 +651,8 @@ fun SearchScreen(
             PaddingValues(
               start = 16.dp,
               end = 16.dp,
-              top = 4.dp,
-              bottom = bottomPadding + 24.dp,
+              top = 8.dp,
+              bottom = bottomPadding + 44.dp,
             ),
           horizontalArrangement = Arrangement.spacedBy(12.dp),
           verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -704,15 +702,20 @@ fun AppleMusicCategoryCard(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val cardShape = RoundedCornerShape(20.dp)
   Box(
     modifier =
       modifier
         .fillMaxWidth()
-        .height(104.dp)
-        .clip(RoundedCornerShape(16.dp))
+        .height(108.dp)
+        .hoverFrostedGlass(
+          shape = cardShape,
+          elevated = true,
+          accentTint = category.startColor,
+        )
         .background(
           Brush.horizontalGradient(
-            colors = listOf(category.startColor, category.endColor),
+            colors = listOf(category.startColor.copy(alpha = 0.88f), category.endColor.copy(alpha = 0.82f)),
           ),
         )
         .clickable(onClick = onClick),
@@ -746,18 +749,19 @@ fun AppleMusicCategoryCard(
           ),
     )
 
-    // Subtle bottom vertical scrim for crisp text readability
+    // Subtle top specular Liquid Glass sheen + bottom vertical scrim
     Box(
       modifier =
         Modifier.fillMaxSize()
           .background(
             Brush.verticalGradient(
-              colors =
-                listOf(
-                  Color.Transparent,
-                  Color.Black.copy(alpha = 0.38f),
+              colorStops =
+                arrayOf(
+                  0.0f to Color.White.copy(alpha = 0.16f),
+                  0.28f to Color.Transparent,
+                  0.62f to Color.Transparent,
+                  1.0f to Color.Black.copy(alpha = 0.42f),
                 ),
-              startY = 60f,
             ),
           ),
     )

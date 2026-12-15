@@ -64,11 +64,10 @@ fun DefaultDialog(
     onDismissRequest = onDismiss,
     properties = DialogProperties(usePlatformDefaultWidth = false),
   ) {
-    Surface(
-      modifier = Modifier.padding(24.dp),
-      shape = AlertDialogDefaults.shape,
-      color = AlertDialogDefaults.containerColor,
-      tonalElevation = AlertDialogDefaults.TonalElevation,
+    Box(
+      modifier =
+        Modifier.padding(24.dp)
+          .hoverFrostedGlass(shape = RoundedCornerShape(28.dp), elevated = true),
     ) {
       Column(horizontalAlignment = horizontalAlignment, modifier = modifier.padding(24.dp)) {
         if (icon != null) {
@@ -172,11 +171,10 @@ fun ListDialog(
     onDismissRequest = onDismiss,
     properties = DialogProperties(usePlatformDefaultWidth = false),
   ) {
-    Surface(
-      modifier = Modifier.padding(24.dp),
-      shape = AlertDialogDefaults.shape,
-      color = color,
-      tonalElevation = AlertDialogDefaults.TonalElevation,
+    Box(
+      modifier =
+        Modifier.padding(24.dp)
+          .hoverFrostedGlass(shape = RoundedCornerShape(28.dp), elevated = true),
     ) {
       Column(
         horizontalAlignment = Alignment.CenterHorizontally,

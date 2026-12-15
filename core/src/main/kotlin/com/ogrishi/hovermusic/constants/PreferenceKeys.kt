@@ -135,12 +135,12 @@ enum class AudioQuality(
   val detail: String,
   val hourly: String,
 ) {
-  AUTO(Int.MAX_VALUE, "Auto", "Adaptive based on connection", "Variable"),
+  AUTO(Int.MAX_VALUE, "Best (Auto)", "Adaptive lossless & high bitrate", "Variable"),
   LOW(64, "Low", "~64 kbps · data saver", "29 MB/hr"),
   MEDIUM(160, "Medium", "Standard · ~160 kbps Opus", "77 MB/hr"),
-  HIGH(320, "High", "Addon high bitrate, YouTube fallback", "144 MB/hr"),
-  LOSSLESS(Int.MAX_VALUE, "Lossless", "Addons bit-exact FLAC/ALAC, YouTube fallback", "300+ MB/hr"),
-  OPUS(160, "Opus", "Standard ~160 kbps Opus", "77 MB/hr");
+  HIGH(320, "High (320 kbps)", "Studio high bitrate audio", "144 MB/hr"),
+  LOSSLESS(Int.MAX_VALUE, "Lossless", "Bit-exact FLAC / ALAC master audio", "300+ MB/hr"),
+  OPUS(160, "Opus", "Clean ~160 kbps low-latency Opus", "77 MB/hr");
 
   fun permitsLossless(): Boolean = this == LOSSLESS || this == AUTO
 

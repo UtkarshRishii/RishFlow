@@ -69,71 +69,27 @@ import com.ogrishi.hovermusic.utils.rememberEnumPreference
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
-private enum class LibrarySourceTab {
-  IN_APP,
-  SPOTIFY,
-}
-
 @Composable
 fun LibraryScreen(navController: NavController) {
   var filterType by rememberEnumPreference(ChipSortTypeKey, LibraryFilter.LIBRARY)
-  var selectedSourceTab by rememberSaveable {
-    mutableStateOf(
-      if (filterType == LibraryFilter.SPOTIFY) LibrarySourceTab.SPOTIFY
-      else LibrarySourceTab.IN_APP,
-    )
-  }
-  val coroutineScope = rememberCoroutineScope()
-  val pagerState =
-    rememberPagerState(initialPage = selectedSourceTab.ordinal) { LibrarySourceTab.entries.size }
   val effectiveFilter =
     if (filterType == LibraryFilter.SPOTIFY) LibraryFilter.LIBRARY else filterType
 
   LaunchedEffect(filterType) {
     if (filterType == LibraryFilter.SPOTIFY) {
-      selectedSourceTab = LibrarySourceTab.SPOTIFY
       filterType = LibraryFilter.LIBRARY
     }
   }
 
-  LaunchedEffect(pagerState) {
-    snapshotFlow { pagerState.settledPage }
-      .distinctUntilChanged()
-      .collect { page ->
-        val tab = LibrarySourceTab.entries[page]
-        if (selectedSourceTab != tab) {
-          selectedSourceTab = tab
-        }
-      }
-  }
-
-  LaunchedEffect(selectedSourceTab, effectiveFilter) {
-    if (
-      effectiveFilter == LibraryFilter.LIBRARY &&
-        pagerState.currentPage != selectedSourceTab.ordinal &&
-        !pagerState.isScrollInProgress
-    ) {
-      pagerState.animateScrollToPage(selectedSourceTab.ordinal)
-    }
-  }
-
   var showFabMenu by remember { mutableStateOf(false) }
-  var showImportMenu by remember { mutableStateOf(false) }
-  var showYoutubeImportDialog by remember { mutableStateOf(false) }
   var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
   var showCreatePlaylistOptionsDialog by rememberSaveable { mutableStateOf(false) }
   var showTasteGenerationDialog by rememberSaveable { mutableStateOf(false) }
   var showAiPlaylistDialog by rememberSaveable { mutableStateOf(false) }
   val context = LocalContext.current
 
-  BackHandler(
-    enabled = filterType != LibraryFilter.LIBRARY || selectedSourceTab == LibrarySourceTab.SPOTIFY,
-  ) {
-    if (filterType != LibraryFilter.LIBRARY) {
-      filterType = LibraryFilter.LIBRARY
-    } else {
-      selectedSourceTab = LibrarySourceTab.IN_APP
-    }
+  BackHandler(enabled = filterType != LibraryFilter.LIBRARY) {
+    filterType = LibraryFilter.LIBRARY
   }
 
   val filterContent =
@@ -149,46 +105,16 @@ fun LibraryScreen(navController: NavController) {
               LibraryFilter.PODCASTS to stringResource(R.string.filter_podcasts),
               LibraryFilter.LOCAL to stringResource(R.string.filter_local),
             ),
-          currentValue =
-            if (
-              selectedSourceTab == LibrarySourceTab.SPOTIFY || filterType == LibraryFilter.SPOTIFY
-            ) {
-              LibraryFilter.LIBRARY
-            } else {
-              filterType
-            },
+          currentValue = filterType,
           onValueUpdate = {
-            if (selectedSourceTab == LibrarySourceTab.SPOTIFY) {
-              selectedSourceTab = LibrarySourceTab.IN_APP
-              filterType = it
-            } else {
-              filterType =
-                if (filterType == it) {
-                  LibraryFilter.LIBRARY
-                } else {
-                  it
-                }
-            }
+            filterType =
+              if (filterType == it) {
+                LibraryFilter.LIBRARY
+              } else {
+                it
+              }
           },
           modifier = Modifier.weight(1f),
-        )
-      }
-    }
-
-  val overviewHeaderContent =
-    @Composable {
-      Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-        filterContent()
-
-        LibrarySourceTabs(
-          selectedTab = selectedSourceTab,
-          indicatorFraction = pagerState.currentPage + pagerState.currentPageOffsetFraction,
-          onSelectTab = { tab ->
-            selectedSourceTab = tab
-            if (pagerState.currentPage != tab.ordinal) {
-              coroutineScope.launch { pagerState.animateScrollToPage(tab.ordinal) }
-            }
-          },
         )
       }
     }
@@ -231,29 +157,10 @@ fun LibraryScreen(navController: NavController) {
     Box(modifier = Modifier.fillMaxSize()) {
       when (effectiveFilter) {
         LibraryFilter.LIBRARY -> {
-          val topPadding = with(density) { newInsets.getTop(density).toDp() }
-          Column(modifier = Modifier.fillMaxSize().padding(top = topPadding)) {
-            overviewHeaderContent()
-
-            CompositionLocalProvider(LocalPlayerAwareWindowInsets provides pagerInsets) {
-              HorizontalPager(
-                state = pagerState,
-                beyondViewportPageCount = 1,
-                verticalAlignment = Alignment.Top,
-                modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
-              ) { page ->
-                when (LibrarySourceTab.entries[page]) {
-                  LibrarySourceTab.IN_APP ->
-                    LibraryMixScreen(
-                      navController = navController,
-                      filterContent = {},
-                    )
-                  LibrarySourceTab.SPOTIFY ->
-                    LibrarySpotifyScreen(navController = navController, filterContent = {})
-                }
-              }
-            }
-          }
+          LibraryMixScreen(
+            navController = navController,
+            filterContent = filterContent,
+          )
         }
         LibraryFilter.PLAYLISTS -> LibraryPlaylistsScreen(navController, filterContent)
         LibraryFilter.SONGS ->
@@ -321,83 +228,10 @@ fun LibraryScreen(navController: NavController) {
                   showTasteGenerationDialog = true
                 },
               ),
-              Material3SettingsItem(
-                title = { Text(stringResource(R.string.import_playlist)) },
-                icon = painterResource(R.drawable.download),
-                onClick = {
-                  showFabMenu = false
-                  showImportMenu = true
-                },
-              ),
             ),
         )
       }
     }
-  }
-
-  if (showImportMenu) {
-    @kotlin.OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-    androidx.compose.material3.ModalBottomSheet(
-      onDismissRequest = { showImportMenu = false },
-      sheetState =
-        @kotlin.OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-        androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
-      Column(modifier = Modifier.padding(bottom = 24.dp)) {
-        androidx.compose.material3.ListItem(
-          headlineContent = { Text(stringResource(R.string.import_from_spotify)) },
-          modifier =
-            Modifier.clickable {
-              showImportMenu = false
-              navController.navigate("settings/spotify_import")
-            },
-        )
-        androidx.compose.material3.ListItem(
-          headlineContent = { Text(stringResource(R.string.import_from_youtube_music)) },
-          modifier =
-            Modifier.clickable {
-              showImportMenu = false
-              showYoutubeImportDialog = true
-            },
-        )
-      }
-    }
-  }
-
-  if (showYoutubeImportDialog) {
-    var url by remember { mutableStateOf(TextFieldValue("")) }
-    val invalidUrlMessage = stringResource(R.string.invalid_playlist_url)
-    com.ogrishi.hovermusic.ui.component.TextFieldDialog(
-      icon = { Icon(painter = painterResource(R.drawable.link), contentDescription = null) },
-      title = {
-        Column {
-          Text(text = stringResource(R.string.import_youtube_music_playlist_title))
-          Text(
-            text = stringResource(R.string.import_youtube_music_playlist_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp),
-          )
-        }
-      },
-      initialTextFieldValue = url,
-      autoFocus = true,
-      onDismiss = { showYoutubeImportDialog = false },
-      onDone = { finalUrl ->
-        val route = onlinePlaylistRoute(onlinePlaylistIdFromUrl(finalUrl))
-        if (route != null) {
-          navController.navigate(route)
-        } else {
-          android.widget.Toast.makeText(
-              context,
-              invalidUrlMessage,
-              android.widget.Toast.LENGTH_SHORT,
-            )
-            .show()
-        }
-        showYoutubeImportDialog = false
-      },
-    )
   }
 
   if (showCreatePlaylistDialog) {
@@ -480,112 +314,5 @@ fun LibraryScreen(navController: NavController) {
         navController.navigate("local_playlist/$playlistId")
       },
     )
-  }
-}
-
-@Composable
-private fun LibrarySourceTabs(
-  selectedTab: LibrarySourceTab,
-  indicatorFraction: Float,
-  onSelectTab: (LibrarySourceTab) -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  val clampedFraction = indicatorFraction.coerceIn(0f, 1f)
-
-  Box(
-    modifier =
-      modifier
-        .fillMaxWidth()
-        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-        .padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 4.dp),
-  ) {
-    androidx.compose.material3.Surface(
-      shape = CircleShape,
-      color = MaterialTheme.colorScheme.surfaceContainer,
-      border =
-        androidx.compose.foundation.BorderStroke(
-          1.dp,
-          MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-        ),
-      tonalElevation = 1.dp,
-      modifier = Modifier.fillMaxWidth().height(44.dp),
-    ) {
-      BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val totalWidth = maxWidth
-        val tabWidth = totalWidth / 2
-
-        // Animated sliding indicator
-        Box(
-          modifier =
-            Modifier.offset(x = tabWidth * clampedFraction)
-              .width(tabWidth)
-              .fillMaxHeight()
-              .padding(3.dp)
-              .clip(CircleShape)
-              .background(MaterialTheme.colorScheme.primaryContainer),
-        )
-
-        Row(
-          modifier = Modifier.fillMaxSize(),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          LibrarySourceTabItem(
-            label = stringResource(R.string.in_app_library),
-            icon = painterResource(R.drawable.library_music),
-            selectionFraction = 1f - clampedFraction,
-            onClick = { onSelectTab(LibrarySourceTab.IN_APP) },
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-          )
-          LibrarySourceTabItem(
-            label = stringResource(R.string.filter_spotify),
-            icon = painterResource(R.drawable.ic_spotify),
-            selectionFraction = clampedFraction,
-            onClick = { onSelectTab(LibrarySourceTab.SPOTIFY) },
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-          )
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun LibrarySourceTabItem(
-  label: String,
-  icon: androidx.compose.ui.graphics.painter.Painter,
-  selectionFraction: Float,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  val clamped = selectionFraction.coerceIn(0f, 1f)
-  val activeColor = MaterialTheme.colorScheme.onPrimaryContainer
-  val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant
-  val contentColor = lerp(inactiveColor, activeColor, clamped)
-  val isSelected = clamped > 0.5f
-
-  Box(
-    contentAlignment = Alignment.Center,
-    modifier = modifier.clip(CircleShape).clickable(onClick = onClick).padding(horizontal = 8.dp),
-  ) {
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.Center,
-    ) {
-      Icon(
-        painter = icon,
-        contentDescription = null,
-        tint = contentColor,
-        modifier = Modifier.size(17.dp),
-      )
-      androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(6.dp))
-      Text(
-        text = label,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-        color = contentColor,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
-    }
   }
 }
